@@ -1,0 +1,166 @@
+<div class="login-page">
+  <!-- Theme switch floating top-right -->
+  <button
+    type="button"
+    class="login-theme-btn"
+    (click)="theme.toggle()"
+    [title]="theme.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo nocturno'"
+    [attr.aria-label]="theme.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo nocturno'"
+  >
+    <app-icon [name]="theme.isDark() ? 'sun' : 'moon'" [size]="18" />
+  </button>
+
+  <!-- Left Hero Panel (Figma VizaDesign 1:4) -->
+  <section class="hero-panel">
+    <img src="/assets/login-hero.png" alt="Fachada Viza Design" class="hero-bg-img" />
+    <div class="hero-overlay"></div>
+
+    <div class="hero-content">
+      <div class="hero-accent-line"></div>
+      <h1 class="hero-title">
+        Tu marca,<br />
+        en las <span>Mejores manos</span>
+      </h1>
+      <p class="hero-subtitle">
+        Diseñamos, fabricamos e instalamos letreros corporativos que hacen visible lo que te hace único.
+      </p>
+
+      <div class="hero-pillars">
+        <div class="pillar">
+          <strong>Diseño</strong>
+          <span>a medida</span>
+        </div>
+        <div class="pillar">
+          <strong>Material</strong>
+          <span>de alta calidad</span>
+        </div>
+        <div class="pillar">
+          <strong>Instalación</strong>
+          <span>profesional</span>
+        </div>
+        <div class="pillar">
+          <strong>Tu Marca</strong>
+          <span>más visible</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Diagonal Red Brand Stripe -->
+  <div class="diagonal-stripe" aria-hidden="true"></div>
+
+  <!-- Right Form Panel -->
+  <section class="form-panel">
+    <div class="form-orbs" aria-hidden="true">
+      <span class="f-orb f-orb-1"></span>
+      <span class="f-orb f-orb-2"></span>
+      <span class="f-orb f-orb-3"></span>
+    </div>
+
+    <div class="form-shell">
+      <div class="brand-wrap">
+        <img [src]="logoSrc()" alt="Viza Design — Diseño y Publicidad" class="login-logo" />
+      </div>
+
+      <div class="form-card glass-panel">
+        <div class="form-heading">
+          <h2>Bienvenido</h2>
+          <p>Inicia sesión para acceder a tu cuenta y gestionar tus proyectos</p>
+        </div>
+
+        @if (errorMsg()) {
+          <div class="error-banner" role="alert">
+            <span>{{ errorMsg() }}</span>
+          </div>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="login-form">
+          <div class="field">
+            <label for="login-email">Correo electrónico</label>
+            <div class="input-icon-wrap">
+              <app-icon name="mail" [size]="17" class="leading-icon" />
+              <input
+                id="login-email"
+                type="email"
+                class="input with-leading"
+                formControlName="correo"
+                placeholder="tu@correo.com"
+                autocomplete="email"
+              />
+            </div>
+            @if (form.controls.correo.touched && form.controls.correo.invalid) {
+              <span class="field-error">Ingresa un correo electrónico válido.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="login-password">Contraseña</label>
+            <div class="input-icon-wrap">
+              <app-icon name="lock" [size]="17" class="leading-icon" />
+              <input
+                id="login-password"
+                [type]="showPassword() ? 'text' : 'password'"
+                class="input with-leading with-trailing"
+                formControlName="contrasena"
+                placeholder="Ingresa tu contraseña"
+                autocomplete="current-password"
+              />
+              <button
+                type="button"
+                class="trailing-btn"
+                (click)="togglePassword()"
+                [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              >
+                <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="17" />
+              </button>
+            </div>
+            @if (form.controls.contrasena.touched && form.controls.contrasena.invalid) {
+              <span class="field-error">La contraseña es obligatoria.</span>
+            }
+          </div>
+
+          <div class="form-row">
+            <label class="checkbox-label">
+              <input type="checkbox" formControlName="recordar" />
+              <span>Recordar correo</span>
+            </label>
+            <button type="button" class="link-btn" (click)="showForgotInfo()">
+              ¿Olvidaste tu contraseña?
+            </button>
+          </div>
+
+          <button type="submit" class="btn btn-primary submit-btn" [disabled]="loading()">
+            @if (loading()) {
+              <span class="spinner" aria-hidden="true"></span>
+              Ingresando...
+            } @else {
+              Iniciar Sesión
+              <app-icon name="logout" [size]="18" />
+            }
+          </button>
+        </form>
+
+        @if (oauthProviders().length > 0) {
+          <div class="oauth-divider">
+            <span>o continuar con</span>
+          </div>
+          <div class="oauth-list">
+            @for (provider of oauthProviders(); track provider) {
+              <button type="button" class="btn btn-secondary oauth-btn" (click)="startOAuth(provider)">
+                {{ provider }}
+              </button>
+            }
+          </div>
+        }
+
+        <div class="form-footer-note">
+          <span>¿No tienes una cuenta?</span>
+          <button type="button" class="link-btn" (click)="showForgotInfo()">
+            Contacta con el administrador
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+

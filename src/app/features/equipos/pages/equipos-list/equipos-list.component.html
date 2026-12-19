@@ -1,0 +1,156 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Equipos de Taller</div>
+      <h1 class="page-title">Equipos</h1>
+      <p class="page-subtitle">Control de maquinaria, estado operativo y responsables</p>
+    </div>
+    <div class="page-actions">
+      @if (auth.isAdmin()) {
+        <button type="button" class="btn btn-primary" (click)="openCreate()">
+          <app-icon name="plus" [size]="16" />
+          Nuevo equipo
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="search-box">
+      <app-icon name="search" [size]="17" />
+      <input
+        type="search"
+        class="input"
+        placeholder="Buscar código, equipo, marca o responsable..."
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton variant="grid" [rows]="6" [cols]="3" />
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Equipo / Marca</th>
+              <th>Responsable</th>
+              <th>Adquisición</th>
+              <th>Estado</th>
+              @if (auth.isAdmin()) {
+                <th style="text-align:right;">Acciones</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of filtered(); track e.idEquipo) {
+              <tr>
+                <td class="cell-strong">{{ e.codigo }}</td>
+                <td>
+                  <div class="cell-strong">{{ e.nombre }}</div>
+                  @if (e.marca) {
+                    <small style="color:var(--text-muted);">{{ e.marca }}</small>
+                  }
+                </td>
+                <td>{{ e.nombreResponsable || 'Sin asignar' }}</td>
+                <td>{{ e.fechaAdquisicion ? (e.fechaAdquisicion | date: 'dd/MM/yyyy') : '—' }}</td>
+                <td><app-status-badge [value]="e.estado" /></td>
+                @if (auth.isAdmin()) {
+                  <td>
+                    <div class="cell-actions">
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="openEdit(e)" title="Editar">
+                        <app-icon name="edit" [size]="16" />
+                      </button>
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="deleteTarget.set(e)" title="Eliminar">
+                        <app-icon name="trash" [size]="16" />
+                      </button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="auth.isAdmin() ? 6 : 5">
+                  <div class="empty-state"><strong>No hay equipos registrados</strong></div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>
+
+<app-modal [open]="modalOpen()" [title]="editing() ? 'Editar equipo' : 'Nuevo equipo de taller'" (closed)="modalOpen.set(false)">
+  <form modal-body id="equipoForm" [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+    @if (modalError()) {
+      <div class="error-banner full">{{ modalError() }}</div>
+    }
+    <div class="field">
+      <label>Código *</label>
+      <input class="input" formControlName="codigo" placeholder="EQ-001" />
+    </div>
+    <div class="field">
+      <label>Nombre *</label>
+      <input class="input" formControlName="nombre" placeholder="Plotter Roland" />
+    </div>
+    <div class="field">
+      <label>Marca</label>
+      <input class="input" formControlName="marca" placeholder="Roland / Mimaki..." />
+    </div>
+    <div class="field">
+      <label>Fecha adquisición</label>
+      <input type="date" class="input" formControlName="fechaAdquisicion" />
+    </div>
+    <div class="field">
+      <label>Estado *</label>
+      <select class="select" formControlName="estado">
+        <option value="Operativo">Operativo</option>
+        <option value="Mantenimiento">Mantenimiento</option>
+        <option value="Fuera de servicio">Fuera de servicio</option>
+        <option value="Inactivo">Inactivo</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Responsable</label>
+      <select class="select" formControlName="idUsuarioResponsable">
+        <option [ngValue]="null">Sin asignar</option>
+        @for (u of personalTaller(); track u.usuarioId) {
+          <option [ngValue]="u.usuarioId">{{ u.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="field full">
+      <label>Descripción</label>
+      <textarea class="textarea" formControlName="descripcion" placeholder="Detalles técnicos o notas de mantenimiento"></textarea>
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="modalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="equipoForm" class="btn btn-primary" [disabled]="saving()">
+      {{ saving() ? 'Guardando...' : 'Guardar equipo' }}
+    </button>
+  </div>
+</app-modal>
+
+<app-confirm-dialog
+  [open]="deleteTarget() !== null"
+  title="Eliminar equipo"
+  [message]="'¿Dar de baja el equipo ' + (deleteTarget()?.nombre ?? '') + '?'"
+  [loading]="deleting()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="deleteTarget.set(null)"
+/>
+

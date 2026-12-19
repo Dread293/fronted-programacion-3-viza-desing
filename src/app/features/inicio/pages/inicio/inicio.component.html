@@ -1,0 +1,122 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">General</div>
+      <h1 class="page-title">Inicio · panel de alertas</h1>
+      <p class="page-subtitle">Resumen operativo en tiempo real de Viza Design</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadDashboard()">
+        <app-icon name="refresh" [size]="15" />
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  @if (!auth.canSeePrices()) {
+    <div class="rnf-banner rnf-red">
+      <app-icon name="lock" [size]="16" />
+      <span>Vista adaptada a tu rol: no incluye precios, costos ni montos (RNF_06).</span>
+    </div>
+  }
+
+  @if (loading()) {
+    <app-skeleton variant="cards" [rows]="4" [cols]="4" />
+    <app-skeleton variant="table" [rows]="5" [cols]="4" />
+  } @else {
+    <!-- KPI Row echoing Figma 151:94 (first dark accent card + crisp glass cards) -->
+    <section class="kpi-grid">
+      <a routerLink="/pedidos" class="kpi-card kpi-dark">
+        <span class="kpi-value">{{ pedidosActivos().length }}</span>
+        <span class="kpi-label">Pedidos activos en curso</span>
+      </a>
+      <a routerLink="/pedidos" class="kpi-card glass-panel">
+        <span class="kpi-value kpi-red">{{ pedidosVencidosOProximos().length }}</span>
+        <span class="kpi-label">Próximos a vencer / vencidos</span>
+      </a>
+      <a routerLink="/produccion" class="kpi-card glass-panel">
+        <span class="kpi-value">{{ ordenesEnCurso().length }}</span>
+        <span class="kpi-label">Órdenes de trabajo activas</span>
+      </a>
+      <a routerLink="/inventario" class="kpi-card glass-panel">
+        <span class="kpi-value" [class.kpi-red]="materialesBajos().length > 0">{{ materialesBajos().length }}</span>
+        <span class="kpi-label">Materiales con stock bajo</span>
+      </a>
+    </section>
+
+    <!-- Priority Table (Figma emerald header) -->
+    <section class="table-card">
+      <div class="table-scroll">
+        <table class="data-table header-green">
+          <thead>
+            <tr>
+              <th>Pedido / Trabajo</th>
+              <th>Prioridad</th>
+              <th>Vence</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of tablaPrioridad(); track p.idPedido) {
+              <tr>
+                <td class="cell-strong">
+                  {{ p.codigo || '#' + p.idPedido }}
+                  @if (p.detalles[0]?.descripcion) {
+                    <span style="font-weight:400;color:var(--text-muted);"> — {{ p.detalles[0].descripcion }}</span>
+                  }
+                </td>
+                <td><app-status-badge [value]="p.prioridad || 'Media'" /></td>
+                <td [style.color]="(p.diasRestantes ?? 99) < 0 ? 'var(--brand-red)' : 'var(--text-secondary)'" [style.font-weight]="(p.diasRestantes ?? 99) <= 0 ? '700' : '500'">
+                  {{ venceTexto(p.diasRestantes) }}
+                </td>
+                <td><app-status-badge [value]="p.estado" /></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">
+                  <div class="empty-state">
+                    <strong>Todo al día</strong>
+                    <span>No hay pedidos pendientes próximos a vencer.</span>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Quick Access Grid -->
+    <section class="quick-grid">
+      <a routerLink="/disenos" class="quick-card glass-panel">
+        <div class="quick-icon"><app-icon name="palette" [size]="20" /></div>
+        <div>
+          <strong>Diseños</strong>
+          <p>{{ disenos().length }} registrado(s) en galería</p>
+        </div>
+      </a>
+      <a routerLink="/produccion" class="quick-card glass-panel">
+        <div class="quick-icon"><app-icon name="scissors" [size]="20" /></div>
+        <div>
+          <strong>Producción / Taller</strong>
+          <p>{{ ordenes().length }} orden(es) totales</p>
+        </div>
+      </a>
+      <a routerLink="/equipos" class="quick-card glass-panel">
+        <div class="quick-icon"><app-icon name="wrench" [size]="20" /></div>
+        <div>
+          <strong>Equipos</strong>
+          <p>Estado y responsables de maquinaria</p>
+        </div>
+      </a>
+      <a routerLink="/inventario" class="quick-card glass-panel">
+        <div class="quick-icon"><app-icon name="boxes" [size]="20" /></div>
+        <div>
+          <strong>Inventario</strong>
+          <p>{{ materiales().length }} material(es) registrados</p>
+        </div>
+      </a>
+    </section>
+  }
+</div>
+

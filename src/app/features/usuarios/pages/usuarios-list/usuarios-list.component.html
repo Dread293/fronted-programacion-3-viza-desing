@@ -1,0 +1,408 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Administración</div>
+      <h1 class="page-title">Administración</h1>
+      <p class="page-subtitle">Gestión de usuarios, cargos y roles del sistema</p>
+    </div>
+    <div class="page-actions">
+      <div class="tabs" role="tablist">
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'usuarios'"
+          (click)="activeTab.set('usuarios')"
+          role="tab"
+        >
+          Usuarios ({{ usuarios().length }})
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'roles'"
+          (click)="activeTab.set('roles')"
+          role="tab"
+        >
+          Roles ({{ roles().length }})
+        </button>
+      </div>
+      @if (activeTab() === 'usuarios') {
+        <button type="button" class="btn btn-primary" (click)="openCreateUser()">
+          <app-icon name="plus" [size]="16" />
+          Nuevo usuario
+        </button>
+      } @else {
+        <button type="button" class="btn btn-primary" (click)="openCreateRole()">
+          <app-icon name="plus" [size]="16" />
+          Nuevo rol
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadData()">Reintentar</button>
+    </div>
+  }
+
+  @if (loading()) {
+    <app-skeleton variant="table" [rows]="5" [cols]="5" />
+  } @else if (activeTab() === 'usuarios') {
+    <div class="toolbar">
+      <div class="search-box">
+        <app-icon name="search" [size]="17" />
+        <input
+          type="search"
+          class="input"
+          placeholder="Buscar usuario, correo o rol..."
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </div>
+      <select
+        class="select"
+        style="width:auto;min-width:190px;"
+        [value]="filterRolId() ?? ''"
+        (change)="filterRolId.set($any($event.target).value ? +$any($event.target).value : null)"
+        aria-label="Filtrar por rol"
+      >
+        <option value="">Todos los roles</option>
+        @for (r of roles(); track r.rolId) {
+          <option [value]="r.rolId">{{ r.nombre }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Correo</th>
+              <th>Rol / Cargo</th>
+              <th>Estado</th>
+              <th>Último acceso</th>
+              <th style="text-align:right;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of filteredUsuarios(); track u.usuarioId) {
+              <tr>
+                <td class="cell-strong">
+                  <div>{{ u.nombre || '—' }}</div>
+                  @if (u.telefono) {
+                    <small style="color:var(--text-muted);font-weight:400;">{{ u.telefono }}</small>
+                  }
+                </td>
+                <td>{{ u.correo || '—' }}</td>
+                <td>
+                  <div class="cell-strong">{{ u.rol || 'Sin rol' }}</div>
+                  <small style="color:var(--text-muted);">{{ cargoSummary(u) }}</small>
+                </td>
+                <td><app-status-badge [value]="u.estado" /></td>
+                <td>{{ u.ultimoAcceso ? (u.ultimoAcceso | date: 'dd/MM/yyyy HH:mm') : 'Nunca' }}</td>
+                <td>
+                  <div class="cell-actions">
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm"
+                      (click)="openAssignRole(u)"
+                      title="Cambiar rol"
+                    >
+                      Rol
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-icon"
+                      (click)="openEditUser(u)"
+                      title="Editar usuario"
+                      aria-label="Editar usuario"
+                    >
+                      <app-icon name="edit" [size]="16" />
+                    </button>
+                    @if (u.usuarioId !== auth.user()?.usuarioId) {
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon"
+                        (click)="deleteUserTarget.set(u)"
+                        title="Eliminar usuario"
+                        aria-label="Eliminar usuario"
+                      >
+                        <app-icon name="trash" [size]="16" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">
+                  <div class="empty-state">
+                    <strong>No se encontraron usuarios</strong>
+                    <span>Prueba cambiando el filtro o crea un nuevo usuario.</span>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <span>Mostrando {{ filteredUsuarios().length }} de {{ usuarios().length }} usuarios</span>
+      </div>
+    </div>
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table header-neutral">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nombre del rol</th>
+              <th>Usuarios asignados</th>
+              <th>Creado</th>
+              <th style="text-align:right;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of roles(); track r.rolId) {
+              <tr>
+                <td>#{{ r.rolId }}</td>
+                <td class="cell-strong">{{ r.nombre }}</td>
+                <td><app-status-badge [value]="r.totalUsuarios + ' usuario(s)'" /></td>
+                <td>{{ r.createdAt | date: 'dd/MM/yyyy' }}</td>
+                <td>
+                  <div class="cell-actions">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-icon"
+                      (click)="openEditRole(r)"
+                      title="Editar rol"
+                      aria-label="Editar rol"
+                    >
+                      <app-icon name="edit" [size]="16" />
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-icon"
+                      (click)="deleteRoleTarget.set(r)"
+                      title="Eliminar rol"
+                      aria-label="Eliminar rol"
+                    >
+                      <app-icon name="trash" [size]="16" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5">
+                  <div class="empty-state">
+                    <strong>No hay roles registrados</strong>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Modal Crear / Editar Usuario -->
+<app-modal
+  [open]="userModalOpen()"
+  [title]="editingUser() ? 'Editar usuario' : 'Crear cuenta de usuario'"
+  size="lg"
+  (closed)="userModalOpen.set(false)"
+>
+  <form modal-body id="userForm" [formGroup]="userForm" (ngSubmit)="saveUser()" class="form-grid">
+    @if (userModalError()) {
+      <div class="error-banner full">{{ userModalError() }}</div>
+    }
+    <div class="field">
+      <label for="u-nombre">Nombre completo *</label>
+      <input id="u-nombre" class="input" formControlName="nombre" placeholder="Ej. Ana García" />
+    </div>
+    <div class="field">
+      <label for="u-correo">Correo electrónico *</label>
+      <input id="u-correo" type="email" class="input" formControlName="correo" placeholder="tu@correo.com" />
+    </div>
+    <div class="field">
+      <label for="u-tel">Celular / Teléfono</label>
+      <input id="u-tel" class="input" formControlName="telefono" placeholder="+591 XXXXXXXX" />
+    </div>
+    @if (!editingUser()) {
+      <div class="field">
+        <label for="u-pwd">Contraseña *</label>
+        <input id="u-pwd" type="password" class="input" formControlName="contrasena" placeholder="Mínimo 6 caracteres" />
+      </div>
+      <div class="field">
+        <label for="u-rol">Rol *</label>
+        <select id="u-rol" class="select" formControlName="rolId">
+          @for (r of roles(); track r.rolId) {
+            <option [value]="r.rolId">{{ r.nombre }}</option>
+          }
+        </select>
+      </div>
+    } @else {
+      <div class="field">
+        <label for="u-estado">Estado</label>
+        <select id="u-estado" class="select" formControlName="estado">
+          <option value="Activo">Activo</option>
+          <option value="Inactivo">Inactivo</option>
+        </select>
+      </div>
+    }
+
+    @switch (selectedRoleName(userForm.controls.rolId.value)) {
+      @case ('Administrador') {
+        <div class="field">
+          <label for="u-nivel">Nivel de acceso</label>
+          <input id="u-nivel" class="input" formControlName="nivelAcceso" placeholder="Total / Parcial" />
+        </div>
+      }
+      @case ('Secretaria') {
+        <div class="field">
+          <label for="u-zona">Zona de ventas</label>
+          <input id="u-zona" class="input" formControlName="zonaVentas" placeholder="Centro, Norte..." />
+        </div>
+        <div class="field">
+          <label for="u-meta">Meta mensual (Bs)</label>
+          <input id="u-meta" type="number" class="input" formControlName="metaMensual" placeholder="0" />
+        </div>
+      }
+      @case ('Disenador') {
+        <div class="field">
+          <label for="u-esp-d">Especialidad</label>
+          <input id="u-esp-d" class="input" formControlName="especialidad" placeholder="Branding, gigantografía..." />
+        </div>
+        <div class="field">
+          <label for="u-soft">Software principal</label>
+          <input id="u-soft" class="input" formControlName="software" placeholder="Illustrator, CorelDRAW..." />
+        </div>
+      }
+      @case ('PersonalTaller') {
+        <div class="field">
+          <label for="u-esp-t">Especialidad</label>
+          <input id="u-esp-t" class="input" formControlName="especialidad" placeholder="Corte CNC, soldadura, vinil..." />
+        </div>
+        <div class="field">
+          <label for="u-turno">Turno</label>
+          <select id="u-turno" class="select" formControlName="turno">
+            <option value="Mañana">Mañana</option>
+            <option value="Tarde">Tarde</option>
+            <option value="Completo">Completo</option>
+          </select>
+        </div>
+      }
+    }
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="userModalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="userForm" class="btn btn-primary" [disabled]="savingUser()">
+      {{ savingUser() ? 'Guardando...' : editingUser() ? 'Guardar cambios' : 'Crear cuenta' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- Modal Asignar Rol -->
+<app-modal [open]="roleAssignModalOpen()" title="Asignar rol y datos del cargo" (closed)="roleAssignModalOpen.set(false)">
+  <form modal-body id="assignRoleForm" [formGroup]="assignRoleForm" (ngSubmit)="saveAssignRole()" class="form-grid">
+    <div class="field full">
+      <label for="ar-rol">Nuevo rol para {{ assigningUser()?.nombre }}</label>
+      <select id="ar-rol" class="select" formControlName="rolId">
+        @for (r of roles(); track r.rolId) {
+          <option [value]="r.rolId">{{ r.nombre }}</option>
+        }
+      </select>
+    </div>
+    @switch (selectedRoleName(assignRoleForm.controls.rolId.value)) {
+      @case ('Administrador') {
+        <div class="field full">
+          <label for="ar-nivel">Nivel de acceso</label>
+          <input id="ar-nivel" class="input" formControlName="nivelAcceso" />
+        </div>
+      }
+      @case ('Secretaria') {
+        <div class="field">
+          <label for="ar-zona">Zona de ventas</label>
+          <input id="ar-zona" class="input" formControlName="zonaVentas" />
+        </div>
+        <div class="field">
+          <label for="ar-meta">Meta mensual</label>
+          <input id="ar-meta" type="number" class="input" formControlName="metaMensual" />
+        </div>
+      }
+      @case ('Disenador') {
+        <div class="field">
+          <label for="ar-esp-d">Especialidad</label>
+          <input id="ar-esp-d" class="input" formControlName="especialidad" />
+        </div>
+        <div class="field">
+          <label for="ar-soft">Software</label>
+          <input id="ar-soft" class="input" formControlName="software" />
+        </div>
+      }
+      @case ('PersonalTaller') {
+        <div class="field">
+          <label for="ar-esp-t">Especialidad</label>
+          <input id="ar-esp-t" class="input" formControlName="especialidad" />
+        </div>
+        <div class="field">
+          <label for="ar-turno">Turno</label>
+          <select id="ar-turno" class="select" formControlName="turno">
+            <option value="Mañana">Mañana</option>
+            <option value="Tarde">Tarde</option>
+            <option value="Completo">Completo</option>
+          </select>
+        </div>
+      }
+    }
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="roleAssignModalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="assignRoleForm" class="btn btn-primary" [disabled]="savingRoleAssign()">
+      {{ savingRoleAssign() ? 'Asignando...' : 'Guardar rol' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- Modal Crear / Editar Rol -->
+<app-modal [open]="roleModalOpen()" [title]="editingRole() ? 'Editar rol' : 'Nuevo rol'" (closed)="roleModalOpen.set(false)">
+  <form modal-body id="roleForm" [formGroup]="roleForm" (ngSubmit)="saveRole()" class="form-grid">
+    <div class="field full">
+      <label for="r-nombre">Nombre del rol *</label>
+      <input id="r-nombre" class="input" formControlName="nombre" placeholder="Ej. Supervisor" />
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="roleModalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="roleForm" class="btn btn-primary" [disabled]="savingRole()">
+      {{ savingRole() ? 'Guardando...' : 'Guardar rol' }}
+    </button>
+  </div>
+</app-modal>
+
+<app-confirm-dialog
+  [open]="deleteUserTarget() !== null"
+  title="Eliminar usuario"
+  [message]="'¿Eliminar al usuario ' + (deleteUserTarget()?.nombre ?? '') + '?'"
+  [loading]="deleting()"
+  (confirmed)="confirmDeleteUser()"
+  (cancelled)="deleteUserTarget.set(null)"
+/>
+
+<app-confirm-dialog
+  [open]="deleteRoleTarget() !== null"
+  title="Eliminar rol"
+  [message]="'¿Eliminar el rol ' + (deleteRoleTarget()?.nombre ?? '') + '?'"
+  [loading]="deleting()"
+  (confirmed)="confirmDeleteRole()"
+  (cancelled)="deleteRoleTarget.set(null)"
+/>
+

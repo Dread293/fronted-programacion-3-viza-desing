@@ -1,0 +1,223 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Clientes</div>
+      <h1 class="page-title">Clientes</h1>
+      <p class="page-subtitle">Directorio comercial e historial de pedidos</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" (click)="openCreate()">
+        <app-icon name="plus" [size]="16" />
+        Nuevo cliente
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="search-box">
+      <app-icon name="search" [size]="17" />
+      <input
+        type="search"
+        class="input"
+        placeholder="Buscar cliente, empresa, NIT/CI o teléfono..."
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" (click)="load()">
+      <app-icon name="refresh" [size]="15" />
+      Actualizar
+    </button>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton variant="table" [rows]="5" [cols]="5" />
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nombre / Empresa</th>
+              <th>NIT / CI</th>
+              <th>Teléfono</th>
+              <th>Correo</th>
+              <th style="text-align:right;">Historial</th>
+              <th style="text-align:right;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of filtered(); track c.idCliente) {
+              <tr>
+                <td class="cell-strong">
+                  <div>{{ c.nombre || '—' }}</div>
+                  @if (c.empresa) {
+                    <small style="color:var(--text-muted);font-weight:400;">{{ c.empresa }}</small>
+                  }
+                </td>
+                <td>{{ c.nitCi || '—' }}</td>
+                <td>{{ c.telefono || '—' }}</td>
+                <td>{{ c.correo || '—' }}</td>
+                <td style="text-align:right;">
+                  <button type="button" class="btn btn-ghost btn-sm" style="color:var(--brand-red);" (click)="openHistory(c)">
+                    Ver historial →
+                  </button>
+                </td>
+                <td>
+                  <div class="cell-actions">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-icon"
+                      (click)="openEdit(c)"
+                      title="Editar cliente"
+                      aria-label="Editar cliente"
+                    >
+                      <app-icon name="edit" [size]="16" />
+                    </button>
+                    @if (auth.isAdmin()) {
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon"
+                        (click)="deleteTarget.set(c)"
+                        title="Eliminar cliente"
+                        aria-label="Eliminar cliente"
+                      >
+                        <app-icon name="trash" [size]="16" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">
+                  <div class="empty-state">
+                    <strong>No hay clientes registrados</strong>
+                    <span>Agrega tu primer cliente con el botón “Nuevo cliente”.</span>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <span>Mostrando {{ filtered().length }} de {{ clientes().length }} clientes</span>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Modal Crear / Editar Cliente -->
+<app-modal
+  [open]="modalOpen()"
+  [title]="editing() ? 'Editar cliente' : 'Nuevo cliente'"
+  (closed)="modalOpen.set(false)"
+>
+  <form modal-body id="clienteForm" [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+    @if (modalError()) {
+      <div class="error-banner full">{{ modalError() }}</div>
+    }
+    <div class="field">
+      <label for="c-nombre">Nombre *</label>
+      <input id="c-nombre" class="input" formControlName="nombre" placeholder="Juan Pérez" />
+    </div>
+    <div class="field">
+      <label for="c-empresa">Empresa</label>
+      <input id="c-empresa" class="input" formControlName="empresa" placeholder="Opcional" />
+    </div>
+    <div class="field">
+      <label for="c-nit">NIT / CI</label>
+      <input id="c-nit" class="input" formControlName="nitCi" placeholder="12345678" />
+    </div>
+    <div class="field">
+      <label for="c-tel">Teléfono</label>
+      <input id="c-tel" class="input" formControlName="telefono" placeholder="71234567" />
+    </div>
+    <div class="field full">
+      <label for="c-correo">Correo electrónico</label>
+      <input id="c-correo" type="email" class="input" formControlName="correo" placeholder="cliente@correo.com" />
+    </div>
+    <div class="field full">
+      <label for="c-dir">Dirección</label>
+      <textarea id="c-dir" class="textarea" formControlName="direccion" placeholder="Dirección o referencia"></textarea>
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="modalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="clienteForm" class="btn btn-primary" [disabled]="saving()">
+      {{ saving() ? 'Guardando...' : editing() ? 'Guardar cambios' : 'Registrar cliente' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- Modal Historial de Pedidos -->
+<app-modal
+  [open]="historyOpen()"
+  [title]="'Historial de pedidos' + (historyData()?.cliente?.nombre ? ' · ' + historyData()!.cliente.nombre : '')"
+  size="lg"
+  (closed)="historyOpen.set(false)"
+>
+  <div modal-body>
+    @if (historyLoading()) {
+      <app-skeleton variant="table" [rows]="3" [cols]="4" />
+    } @else if (historyData(); as data) {
+      <div class="table-scroll">
+        <table class="data-table header-neutral" style="min-width:500px;">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Fecha</th>
+              <th>Entrega</th>
+              <th>Estado</th>
+              @if (auth.canSeePrices()) {
+                <th>Total</th>
+                <th>Saldo</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of data.pedidos; track p.idPedido) {
+              <tr>
+                <td class="cell-strong">{{ p.codigo || '#' + p.idPedido }}</td>
+                <td>{{ p.fechaPedido ? (p.fechaPedido | date: 'dd/MM/yyyy') : '—' }}</td>
+                <td>{{ p.fechaEntrega ? (p.fechaEntrega | date: 'dd/MM/yyyy') : '—' }}</td>
+                <td><app-status-badge [value]="p.estado" /></td>
+                @if (auth.canSeePrices()) {
+                  <td>Bs {{ p.total ?? 0 | number: '1.2-2' }}</td>
+                  <td>Bs {{ p.saldo ?? 0 | number: '1.2-2' }}</td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="auth.canSeePrices() ? 6 : 4">
+                  <div class="empty-state"><strong>Este cliente aún no tiene pedidos.</strong></div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+  <div modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="historyOpen.set(false)">Cerrar</button>
+  </div>
+</app-modal>
+
+<app-confirm-dialog
+  [open]="deleteTarget() !== null"
+  title="Eliminar cliente"
+  [message]="'¿Dar de baja lógica al cliente ' + (deleteTarget()?.nombre ?? '') + '? Su historial se conservará.'"
+  [loading]="deleting()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="deleteTarget.set(null)"
+/>
+

@@ -1,0 +1,257 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Diseños</div>
+      <h1 class="page-title">
+        {{ isDesignerView() ? 'Diseños · Cargar arte final' : 'Diseños · Estado (Consulta)' }}
+      </h1>
+      <p class="page-subtitle">Control de versiones, asignación de diseñador y archivos adjuntos</p>
+    </div>
+    <div class="page-actions">
+      @if (canManage()) {
+        <button type="button" class="btn btn-primary" (click)="openCreate()">
+          <app-icon name="plus" [size]="16" />
+          Nuevo diseño
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (!auth.canSeePrices()) {
+    <div class="rnf-banner rnf-red">
+      <app-icon name="lock" [size]="16" />
+      <span>Esta vista no incluye precios, costos ni montos (RNF_06).</span>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="search-box">
+      <app-icon name="search" [size]="17" />
+      <input
+        type="search"
+        class="input"
+        placeholder="Buscar por pedido, diseñador o estado..."
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+  </div>
+
+  @if (loading()) {
+    @if (isDesignerView()) {
+      <app-skeleton variant="grid" [rows]="3" [cols]="3" />
+    } @else {
+      <app-skeleton variant="table" [rows]="5" [cols]="5" />
+    }
+  } @else if (isDesignerView()) {
+    <!-- Designer Kanban cards (Figma 148:265) -->
+    <div class="kanban-grid">
+      @for (group of kanbanGroups(); track group.title) {
+        <section class="kanban-col glass-panel">
+          <div class="kanban-head">
+            <h3>{{ group.title }}</h3>
+            <span class="glass-badge badge-neutral">{{ group.items.length }}</span>
+          </div>
+          <div class="kanban-items">
+            @for (d of group.items; track d.idDiseno) {
+              <article class="design-card">
+                <div class="dc-top">
+                  <strong>{{ pedidoLabel(d.idPedido) }} · v{{ d.version ?? 1 }}</strong>
+                  <app-status-badge [value]="d.estado" />
+                </div>
+                <p class="dc-obs">{{ d.observaciones || 'Sin observaciones.' }}</p>
+                <div class="dc-files">{{ d.archivos.length }} archivo(s) adjunto(s)</div>
+                <div class="dc-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="openUpload(d)">
+                    <app-icon name="upload" [size]="14" />
+                    Cargar arte final / plano
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-icon" (click)="openEdit(d)" title="Editar">
+                    <app-icon name="edit" [size]="15" />
+                  </button>
+                </div>
+              </article>
+            } @empty {
+              <p class="kanban-empty">Sin diseños en esta etapa.</p>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  } @else {
+    <!-- Admin / Consulta Table (Figma 210:971) -->
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table header-neutral">
+          <thead>
+            <tr>
+              <th>Pedido</th>
+              <th>Diseñador</th>
+              <th>Versión</th>
+              <th>Estado</th>
+              <th>Archivos</th>
+              <th style="text-align:right;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of filtered(); track d.idDiseno) {
+              <tr>
+                <td class="cell-strong">{{ pedidoLabel(d.idPedido) }}</td>
+                <td>{{ d.nombreDisenador || 'Sin asignar' }}</td>
+                <td>v{{ d.version ?? 1 }}</td>
+                <td><app-status-badge [value]="d.estado" /></td>
+                <td>
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="viewFilesTarget.set(d)">
+                    <app-icon name="file-text" [size]="14" />
+                    {{ d.archivos.length }} archivo(s)
+                  </button>
+                </td>
+                <td>
+                  <div class="cell-actions">
+                    @if (canManage()) {
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="openUpload(d)">
+                        <app-icon name="upload" [size]="14" />
+                        Adjuntar
+                      </button>
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="openEdit(d)" title="Editar">
+                        <app-icon name="edit" [size]="16" />
+                      </button>
+                    }
+                    @if (auth.isAdmin()) {
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="deleteTarget.set(d)" title="Eliminar">
+                        <app-icon name="trash" [size]="16" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">
+                  <div class="empty-state">
+                    <strong>No hay diseños registrados</strong>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Modal Crear / Editar Diseño -->
+<app-modal [open]="modalOpen()" [title]="editing() ? 'Editar diseño' : 'Registrar diseño'" (closed)="modalOpen.set(false)">
+  <form modal-body id="disenoForm" [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+    <div class="field">
+      <label>Pedido</label>
+      <select class="select" formControlName="idPedido">
+        <option [ngValue]="null">Sin pedido</option>
+        @for (p of pedidos(); track p.idPedido) {
+          <option [ngValue]="p.idPedido">{{ p.codigo || '#' + p.idPedido }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label>Versión</label>
+      <input type="number" class="input" formControlName="version" min="1" />
+    </div>
+    <div class="field">
+      <label>Estado</label>
+      <select class="select" formControlName="estado">
+        <option value="Por diseñar">Por diseñar</option>
+        <option value="Pendiente">Pendiente</option>
+        <option value="En revisión">En revisión</option>
+        <option value="Listo para taller">Listo para taller</option>
+        <option value="Aprobado">Aprobado</option>
+      </select>
+    </div>
+    @if (disenadores().length > 0) {
+      <div class="field">
+        <label>Diseñador asignado</label>
+        <select class="select" formControlName="idUsuarioDisenador">
+          <option [ngValue]="null">Sin asignar</option>
+          @for (u of disenadores(); track u.usuarioId) {
+            <option [ngValue]="u.usuarioId">{{ u.nombre }}</option>
+          }
+        </select>
+      </div>
+    }
+    <div class="field full">
+      <label>Observaciones</label>
+      <textarea class="textarea" formControlName="observaciones" placeholder="Indicaciones de color, escala, acabado..."></textarea>
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="modalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="disenoForm" class="btn btn-primary" [disabled]="saving()">
+      {{ saving() ? 'Guardando...' : 'Guardar diseño' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- Modal Subir Archivo -->
+<app-modal [open]="uploadTarget() !== null" title="Cargar arte final / plano" (closed)="uploadTarget.set(null)">
+  <div modal-body>
+    <p style="font-size:.86rem;color:var(--text-muted);">
+      Formatos permitidos: PDF, PNG, JPG, WEBP, SVG, AI, PSD, CDR y ZIP (máx. 15 MB).
+    </p>
+    <input type="file" class="input" accept=".pdf,.png,.jpg,.jpeg,.webp,.svg,.ai,.psd,.cdr,.zip" (change)="onFileSelected($event)" />
+    @if (selectedFile(); as f) {
+      <div class="glass-badge badge-success">Seleccionado: {{ f.name }}</div>
+    }
+  </div>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="uploadTarget.set(null)">Cancelar</button>
+    <button type="button" class="btn btn-primary" [disabled]="!selectedFile() || uploading()" (click)="uploadFile()">
+      {{ uploading() ? 'Subiendo...' : 'Subir archivo' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- Modal Ver Archivos -->
+<app-modal
+  [open]="viewFilesTarget() !== null"
+  [title]="'Archivos · Diseño #' + (viewFilesTarget()?.idDiseno ?? '')"
+  (closed)="viewFilesTarget.set(null)"
+>
+  <div modal-body>
+    @for (a of viewFilesTarget()?.archivos ?? []; track a.idArchivo) {
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.65rem .8rem;border-radius:var(--radius-md);background:var(--surface-muted);">
+        <div>
+          <strong>{{ a.nombre || 'Archivo' }}</strong>
+          <div style="font-size:.78rem;color:var(--text-muted);">
+            v{{ a.version ?? 1 }} · {{ a.fechaCarga ? (a.fechaCarga | date: 'dd/MM/yyyy HH:mm') : '' }}
+          </div>
+        </div>
+        <a [href]="fileUrl(a.rutaArchivo)" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
+          <app-icon name="download" [size]="14" />
+          Abrir
+        </a>
+      </div>
+    } @empty {
+      <p style="color:var(--text-muted);">Este diseño no tiene archivos adjuntos aún.</p>
+    }
+  </div>
+  <div modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="viewFilesTarget.set(null)">Cerrar</button>
+  </div>
+</app-modal>
+
+<app-confirm-dialog
+  [open]="deleteTarget() !== null"
+  title="Eliminar diseño"
+  message="¿Eliminar este diseño? Solo es posible si no tiene archivos adjuntos."
+  [loading]="deleting()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="deleteTarget.set(null)"
+/>
+

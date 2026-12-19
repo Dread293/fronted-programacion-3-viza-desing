@@ -1,0 +1,193 @@
+<div class="shell" [class.sidebar-collapsed]="sidebarCollapsed()" [class.mobile-open]="mobileOpen()">
+  <!-- Ambient Figma VizaDesign ruby spheres behind the glass -->
+  <div class="ambient-layer" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+    <span class="orb orb-4"></span>
+    <span class="orb orb-5"></span>
+    <span class="accent-lines"></span>
+  </div>
+
+  <!-- Mobile backdrop -->
+  @if (mobileOpen()) {
+    <div class="mobile-backdrop" (click)="closeMobile()" aria-hidden="true"></div>
+  }
+
+  <!-- Crystal Clear Glass Sidebar -->
+  <aside class="glass-sidebar" aria-label="Menú principal">
+    <div class="sidebar-top">
+      <a routerLink="/inicio" class="brand" (click)="closeMobile()" title="Viza Design">
+        <img [src]="logoSrc()" alt="Viza Design" class="brand-logo" />
+      </a>
+      <button
+        type="button"
+        class="collapse-btn"
+        (click)="toggleSidebar()"
+        [attr.aria-label]="sidebarCollapsed() ? 'Expandir menú' : 'Contraer menú'"
+        [title]="sidebarCollapsed() ? 'Expandir menú' : 'Contraer menú'"
+      >
+        <app-icon [name]="sidebarCollapsed() ? 'chevron-right' : 'panel-left'" [size]="17" />
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      @for (group of navGroups(); track group.title) {
+        <div class="nav-group">
+          <span class="nav-group-label">{{ group.title }}</span>
+          @for (item of group.items; track item.route) {
+            @if (item.allowed) {
+              <a
+                [routerLink]="item.route"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                class="nav-item"
+                (click)="closeMobile()"
+                [title]="sidebarCollapsed() ? item.label : ''"
+              >
+                <span class="nav-icon"><app-icon [name]="item.icon" [size]="19" /></span>
+                <span class="nav-label">{{ item.label }}</span>
+              </a>
+            } @else {
+              <span class="nav-item disabled" [title]="'Sin permiso para ' + item.label" aria-disabled="true">
+                <span class="nav-icon"><app-icon [name]="item.icon" [size]="19" /></span>
+                <span class="nav-label">{{ item.label }}</span>
+              </span>
+            }
+          }
+        </div>
+      }
+    </nav>
+
+    <div class="sidebar-bottom">
+      <button
+        type="button"
+        class="theme-switch"
+        (click)="theme.toggle()"
+        [attr.aria-pressed]="theme.isDark()"
+        [title]="theme.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo nocturno'"
+      >
+        <span class="theme-switch-icon">
+          <app-icon [name]="theme.isDark() ? 'moon' : 'sun'" [size]="17" />
+        </span>
+        <span class="theme-switch-label">
+          {{ theme.isDark() ? 'Modo nocturno' : 'Modo claro' }}
+        </span>
+        <span class="switch-track" [class.on]="theme.isDark()" aria-hidden="true">
+          <span class="switch-thumb"></span>
+        </span>
+      </button>
+
+      <div class="sidebar-actions">
+        <button
+          type="button"
+          class="nav-item subtle"
+          (click)="openPasswordModal(); closeMobile()"
+          title="Cambiar contraseña"
+        >
+          <span class="nav-icon"><app-icon name="key" [size]="17" /></span>
+          <span class="nav-label">Contraseña</span>
+        </button>
+        <button type="button" class="nav-item subtle logout" (click)="logout()" title="Cerrar sesión">
+          <span class="nav-icon"><app-icon name="logout" [size]="17" /></span>
+          <span class="nav-label">Cerrar sesión</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main area -->
+  <div class="shell-main">
+    <header class="glass-topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="btn btn-ghost btn-icon mobile-menu-btn"
+          (click)="toggleMobile()"
+          aria-label="Abrir menú"
+        >
+          <app-icon name="menu" [size]="20" />
+        </button>
+        <span class="topbar-brand-mobile">Viza Design</span>
+      </div>
+
+      <div class="topbar-right">
+        <button
+          type="button"
+          class="btn btn-ghost btn-icon theme-topbar-btn"
+          (click)="theme.toggle()"
+          [title]="theme.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo nocturno'"
+          [attr.aria-label]="theme.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo nocturno'"
+        >
+          <app-icon [name]="theme.isDark() ? 'sun' : 'moon'" [size]="18" />
+        </button>
+
+        <div class="user-chip" [title]="auth.user()?.correo ?? ''">
+          <span class="user-avatar" aria-hidden="true">{{ auth.userInitial() }}</span>
+          <div class="user-meta">
+            <span class="user-role">{{ auth.roleDisplayLabel() }}</span>
+            @if (auth.user()?.nombre) {
+              <span class="user-name">{{ auth.user()?.nombre }}</span>
+            }
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="shell-content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+<!-- Modal cambiar contraseña -->
+<app-modal [open]="passwordModalOpen()" title="Cambiar contraseña" (closed)="passwordModalOpen.set(false)">
+  <form modal-body id="changePwdForm" [formGroup]="passwordForm" (ngSubmit)="submitPasswordChange()" class="form-grid">
+    @if (passwordError()) {
+      <div class="error-banner full">{{ passwordError() }}</div>
+    }
+    <div class="field full">
+      <label for="pwd-actual">Contraseña actual (opcional si ingresaste solo con OAuth)</label>
+      <input
+        id="pwd-actual"
+        type="password"
+        class="input"
+        formControlName="contrasenaActual"
+        placeholder="Tu contraseña actual"
+        autocomplete="current-password"
+      />
+    </div>
+    <div class="field">
+      <label for="pwd-nueva">Nueva contraseña *</label>
+      <input
+        id="pwd-nueva"
+        type="password"
+        class="input"
+        formControlName="contrasenaNueva"
+        placeholder="Mínimo 6 caracteres"
+        autocomplete="new-password"
+      />
+      @if (passwordForm.controls.contrasenaNueva.touched && passwordForm.controls.contrasenaNueva.invalid) {
+        <span class="field-error">Ingresa al menos 6 caracteres.</span>
+      }
+    </div>
+    <div class="field">
+      <label for="pwd-confirmar">Confirmar contraseña *</label>
+      <input
+        id="pwd-confirmar"
+        type="password"
+        class="input"
+        formControlName="confirmar"
+        placeholder="Repite la nueva contraseña"
+        autocomplete="new-password"
+      />
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="passwordModalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="changePwdForm" class="btn btn-primary" [disabled]="savingPassword()">
+      {{ savingPassword() ? 'Guardando...' : 'Actualizar contraseña' }}
+    </button>
+  </div>
+</app-modal>
+

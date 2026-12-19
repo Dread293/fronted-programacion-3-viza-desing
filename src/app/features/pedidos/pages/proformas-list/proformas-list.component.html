@@ -1,0 +1,149 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Cotizaciones</div>
+      <h1 class="page-title">Cotizaciones / Proformas</h1>
+      <p class="page-subtitle">Emisión, seguimiento y envío de proformas a clientes</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" (click)="openCreate()">
+        <app-icon name="plus" [size]="16" />
+        Nueva proforma
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="search-box">
+      <app-icon name="search" [size]="17" />
+      <input
+        type="search"
+        class="input"
+        placeholder="Buscar proforma, pedido o cliente..."
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" (click)="printProforma()">
+      <app-icon name="download" [size]="15" />
+      Imprimir vista
+    </button>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton variant="table" [rows]="5" [cols]="5" />
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>N° Proforma</th>
+              <th>Pedido / Cliente</th>
+              <th>Total</th>
+              <th>Emisión / Validez</th>
+              <th>Estado</th>
+              <th style="text-align:right;">Compartir</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (pr of filtered(); track pr.idProforma) {
+              <tr>
+                <td class="cell-strong">{{ pr.numero || 'PRO-' + pr.idProforma }}</td>
+                <td>{{ getPedidoInfo(pr.idPedido) }}</td>
+                <td class="cell-strong">Bs {{ getPedido(pr.idPedido)?.total ?? 0 | number: '1.2-2' }}</td>
+                <td>
+                  <div>{{ pr.fechaEmision ? (pr.fechaEmision | date: 'dd/MM/yyyy') : '—' }}</div>
+                  <small style="color:var(--text-muted);">{{ pr.validezDias ?? 15 }} días de validez</small>
+                </td>
+                <td><app-status-badge [value]="pr.estado" /></td>
+                <td>
+                  <div class="cell-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="shareWhatsApp(pr)">WhatsApp</button>
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="shareEmail(pr)">Correo</button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-icon"
+                      (click)="openEdit(pr)"
+                      title="Editar proforma"
+                      aria-label="Editar proforma"
+                    >
+                      <app-icon name="edit" [size]="16" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">
+                  <div class="empty-state">
+                    <strong>No hay proformas registradas</strong>
+                    <span>Genera una proforma a partir de un pedido existente.</span>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>
+
+<app-modal
+  [open]="modalOpen()"
+  [title]="editing() ? 'Editar proforma' : 'Emitir nueva proforma'"
+  (closed)="modalOpen.set(false)"
+>
+  <form modal-body id="proformaForm" [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+    @if (modalError()) {
+      <div class="error-banner full">{{ modalError() }}</div>
+    }
+    @if (!editing()) {
+      <div class="field full">
+        <label for="pr-ped">Pedido *</label>
+        <select id="pr-ped" class="select" formControlName="idPedido">
+          @for (p of pedidos(); track p.idPedido) {
+            <option [value]="p.idPedido">{{ p.codigo || '#' + p.idPedido }} — Bs {{ p.total ?? 0 | number: '1.2-2' }}</option>
+          }
+        </select>
+      </div>
+    }
+    <div class="field">
+      <label for="pr-num">Número (opcional, autogenerado)</label>
+      <input id="pr-num" class="input" formControlName="numero" placeholder="PRO-0231" />
+    </div>
+    <div class="field">
+      <label for="pr-val">Validez (días)</label>
+      <input id="pr-val" type="number" class="input" formControlName="validezDias" />
+    </div>
+    <div class="field">
+      <label for="pr-est">Estado</label>
+      <select id="pr-est" class="select" formControlName="estado">
+        <option value="Emitida">Emitida</option>
+        <option value="Vigente">Vigente</option>
+        <option value="Enviada">Enviada</option>
+        <option value="Aprobada">Aprobada</option>
+        <option value="Vencida">Vencida</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="pr-pdf">Enlace PDF (opcional)</label>
+      <input id="pr-pdf" class="input" formControlName="archivoPdf" placeholder="https://..." />
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="modalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="proformaForm" class="btn btn-primary" [disabled]="saving()">
+      {{ saving() ? 'Guardando...' : editing() ? 'Guardar cambios' : 'Emitir proforma' }}
+    </button>
+  </div>
+</app-modal>
+

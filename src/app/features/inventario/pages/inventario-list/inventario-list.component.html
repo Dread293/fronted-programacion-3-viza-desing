@@ -1,0 +1,417 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Inventario</div>
+      <h1 class="page-title">Inventario / Stock</h1>
+      <p class="page-subtitle">Materiales, categorías, almacenes y control de entradas/salidas</p>
+    </div>
+    <div class="page-actions">
+      @if (canMoveStock()) {
+        <button type="button" class="btn btn-primary" (click)="openMovimiento()">
+          <app-icon name="arrow-left-right" [size]="16" />
+          +Movimiento
+        </button>
+      }
+      @if (auth.isAdmin() && activeTab() === 'materiales') {
+        <button type="button" class="btn btn-secondary" (click)="openCreateMaterial()">
+          <app-icon name="plus" [size]="16" />
+          Nuevo material
+        </button>
+      } @else if (auth.isAdmin() && activeTab() === 'categorias') {
+        <button type="button" class="btn btn-secondary" (click)="openCreateCat()">
+          <app-icon name="plus" [size]="16" />
+          Nueva categoría
+        </button>
+      } @else if (auth.isAdmin() && activeTab() === 'almacenes') {
+        <button type="button" class="btn btn-secondary" (click)="openCreateAlmacen()">
+          <app-icon name="plus" [size]="16" />
+          Nuevo almacén
+        </button>
+      }
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn" [class.active]="activeTab() === 'materiales'" (click)="activeTab.set('materiales')">
+        Materiales ({{ materiales().length }})
+      </button>
+      <button type="button" class="tab-btn" [class.active]="activeTab() === 'categorias'" (click)="activeTab.set('categorias')">
+        Categorías ({{ categorias().length }})
+      </button>
+      <button type="button" class="tab-btn" [class.active]="activeTab() === 'almacenes'" (click)="activeTab.set('almacenes')">
+        Almacenes ({{ almacenes().length }})
+      </button>
+      @if (canMoveStock()) {
+        <button type="button" class="tab-btn" [class.active]="activeTab() === 'movimientos'" (click)="activeTab.set('movimientos')">
+          Movimientos ({{ movimientos().length }})
+        </button>
+      }
+    </div>
+
+    @if (activeTab() === 'materiales') {
+      <div class="search-box">
+        <app-icon name="search" [size]="17" />
+        <input
+          type="search"
+          class="input"
+          placeholder="Buscar material..."
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </div>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  @if (loading()) {
+    <app-skeleton variant="table" [rows]="5" [cols]="5" />
+  } @else if (activeTab() === 'materiales') {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Material</th>
+              <th>Categoría</th>
+              <th>Stock</th>
+              <th>Mínimo</th>
+              <th>Unidad</th>
+              <th>Estado</th>
+              <th style="text-align:right;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of filteredMateriales(); track m.idMaterial) {
+              <tr>
+                <td class="cell-strong">{{ m.nombre }}</td>
+                <td>{{ categoriaNombre(m.idCategoria) }}</td>
+                <td class="cell-strong">{{ m.stockActual ?? 0 | number: '1.0-2' }}</td>
+                <td>{{ m.stockMinimo ?? 0 | number: '1.0-2' }}</td>
+                <td>{{ m.unidad || '—' }}</td>
+                <td>
+                  <app-status-badge [value]="isLowStock(m) ? 'Stock bajo' : 'OK'" />
+                </td>
+                <td>
+                  <div class="cell-actions">
+                    @if (canMoveStock()) {
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="openMovimiento(m.idMaterial)">
+                        Mover
+                      </button>
+                    }
+                    @if (auth.isAdmin()) {
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="openEditMaterial(m)" title="Editar">
+                        <app-icon name="edit" [size]="16" />
+                      </button>
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="askDelete('material', m.idMaterial, m.nombre || 'material')" title="Eliminar">
+                        <app-icon name="trash" [size]="16" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7"><div class="empty-state"><strong>No hay materiales registrados</strong></div></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else if (activeTab() === 'categorias') {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table header-neutral">
+          <thead>
+            <tr>
+              <th>Categoría</th>
+              <th>Descripción</th>
+              <th>Estado</th>
+              @if (auth.isAdmin()) {
+                <th style="text-align:right;">Acciones</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of categorias(); track c.idCategoria) {
+              <tr>
+                <td class="cell-strong">{{ c.nombre }}</td>
+                <td>{{ c.descripcion || '—' }}</td>
+                <td><app-status-badge [value]="c.estado" [label]="c.estado ? 'Activa' : 'Inactiva'" /></td>
+                @if (auth.isAdmin()) {
+                  <td>
+                    <div class="cell-actions">
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="openEditCat(c)"><app-icon name="edit" [size]="16" /></button>
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="askDelete('categoria', c.idCategoria, c.nombre)"><app-icon name="trash" [size]="16" /></button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr><td [attr.colspan]="auth.isAdmin() ? 4 : 3"><div class="empty-state"><strong>Sin categorías</strong></div></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else if (activeTab() === 'almacenes') {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table header-neutral">
+          <thead>
+            <tr>
+              <th>Almacén</th>
+              <th>Ubicación</th>
+              <th>Responsable</th>
+              <th>Estado</th>
+              <th style="text-align:right;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of almacenes(); track a.idAlmacen) {
+              <tr>
+                <td class="cell-strong">{{ a.nombre }}</td>
+                <td>{{ a.ubicacion || '—' }}</td>
+                <td>{{ a.responsable || '—' }}</td>
+                <td><app-status-badge [value]="a.estado" [label]="a.estado ? 'Activo' : 'Inactivo'" /></td>
+                <td>
+                  <div class="cell-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="openStock(a)">Ver stock</button>
+                    @if (auth.isAdmin()) {
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="openEditAlmacen(a)"><app-icon name="edit" [size]="16" /></button>
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="askDelete('almacen', a.idAlmacen, a.nombre)"><app-icon name="trash" [size]="16" /></button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5"><div class="empty-state"><strong>Sin almacenes</strong></div></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table header-green">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Material</th>
+              <th>Almacén</th>
+              <th>Cantidad</th>
+              <th>Motivo</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (mv of movimientos(); track mv.idMovimiento) {
+              <tr>
+                <td>{{ mv.fecha ? (mv.fecha | date: 'dd/MM/yyyy HH:mm') : '—' }}</td>
+                <td><app-status-badge [value]="mv.tipo" /></td>
+                <td class="cell-strong">{{ mv.nombreMaterial || '#' + mv.idMaterial }}</td>
+                <td>{{ mv.nombreAlmacen || '#' + mv.idAlmacen }}</td>
+                <td class="cell-strong">{{ mv.cantidad | number: '1.0-2' }}</td>
+                <td>{{ mv.motivo || '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6"><div class="empty-state"><strong>Sin movimientos registrados</strong></div></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Modal Material -->
+<app-modal [open]="materialModalOpen()" [title]="editingMaterial() ? 'Editar material' : 'Nuevo material'" (closed)="materialModalOpen.set(false)">
+  <form modal-body id="materialForm" [formGroup]="materialForm" (ngSubmit)="saveMaterial()" class="form-grid">
+    <div class="field">
+      <label>Nombre *</label>
+      <input class="input" formControlName="nombre" placeholder="Vinil Adhesivo" />
+    </div>
+    <div class="field">
+      <label>Categoría *</label>
+      <select class="select" formControlName="idCategoria">
+        @for (c of categorias(); track c.idCategoria) {
+          <option [value]="c.idCategoria">{{ c.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label>Unidad</label>
+      <input class="input" formControlName="unidad" placeholder="m², und, litro..." />
+    </div>
+    <div class="field">
+      <label>Stock mínimo</label>
+      <input type="number" step="0.01" class="input" formControlName="stockMinimo" />
+    </div>
+    <div class="field full">
+      <label>Descripción</label>
+      <textarea class="textarea" formControlName="descripcion"></textarea>
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="materialModalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="materialForm" class="btn btn-primary" [disabled]="saving()">Guardar</button>
+  </div>
+</app-modal>
+
+<!-- Modal Categoría -->
+<app-modal [open]="catModalOpen()" [title]="editingCat() ? 'Editar categoría' : 'Nueva categoría'" (closed)="catModalOpen.set(false)">
+  <form modal-body id="catForm" [formGroup]="catForm" (ngSubmit)="saveCat()" class="form-grid">
+    <div class="field full">
+      <label>Nombre *</label>
+      <input class="input" formControlName="nombre" placeholder="Acrílicos / Viniles" />
+    </div>
+    <div class="field full">
+      <label>Descripción</label>
+      <textarea class="textarea" formControlName="descripcion"></textarea>
+    </div>
+    <div class="field">
+      <label style="display:flex;align-items:center;gap:.5rem;">
+        <input type="checkbox" formControlName="estado" style="accent-color:var(--brand-red);" />
+        Categoría activa
+      </label>
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="catModalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="catForm" class="btn btn-primary" [disabled]="saving()">Guardar</button>
+  </div>
+</app-modal>
+
+<!-- Modal Almacén -->
+<app-modal [open]="almacenModalOpen()" [title]="editingAlmacen() ? 'Editar almacén' : 'Nuevo almacén'" (closed)="almacenModalOpen.set(false)">
+  <form modal-body id="almacenForm" [formGroup]="almacenForm" (ngSubmit)="saveAlmacen()" class="form-grid">
+    <div class="field">
+      <label>Nombre *</label>
+      <input class="input" formControlName="nombre" placeholder="Almacén Central" />
+    </div>
+    <div class="field">
+      <label>Responsable</label>
+      <input class="input" formControlName="responsable" />
+    </div>
+    <div class="field full">
+      <label>Ubicación</label>
+      <input class="input" formControlName="ubicacion" />
+    </div>
+    <div class="field">
+      <label style="display:flex;align-items:center;gap:.5rem;">
+        <input type="checkbox" formControlName="estado" style="accent-color:var(--brand-red);" />
+        Almacén activo
+      </label>
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="almacenModalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="almacenForm" class="btn btn-primary" [disabled]="saving()">Guardar</button>
+  </div>
+</app-modal>
+
+<!-- Modal Stock por Almacén -->
+<app-modal
+  [open]="stockModalAlmacen() !== null"
+  [title]="'Stock · ' + (stockModalAlmacen()?.nombre ?? '')"
+  size="lg"
+  (closed)="stockModalAlmacen.set(null)"
+>
+  <div modal-body>
+    @if (stockLoading()) {
+      <app-skeleton variant="table" [rows]="3" [cols]="4" />
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table header-neutral" style="min-width:440px;">
+          <thead>
+            <tr>
+              <th>Material</th>
+              <th>Cantidad</th>
+              <th>Mínimo</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of stockRows(); track s.idStock) {
+              <tr>
+                <td class="cell-strong">{{ s.nombreMaterial }}</td>
+                <td>{{ s.cantidad | number: '1.0-2' }} {{ s.unidad }}</td>
+                <td>{{ s.stockMinimo | number: '1.0-2' }}</td>
+                <td><app-status-badge [value]="s.cantidad <= s.stockMinimo ? 'Stock bajo' : 'OK'" /></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4"><div class="empty-state"><strong>Este almacén aún no tiene stock.</strong></div></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+  <div modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="stockModalAlmacen.set(null)">Cerrar</button>
+  </div>
+</app-modal>
+
+<!-- Modal Movimiento -->
+<app-modal [open]="movModalOpen()" title="Registrar movimiento de inventario" (closed)="movModalOpen.set(false)">
+  <form modal-body id="movForm" [formGroup]="movForm" (ngSubmit)="saveMovimiento()" class="form-grid">
+    @if (movError()) {
+      <div class="error-banner full">{{ movError() }}</div>
+    }
+    <div class="field">
+      <label>Tipo *</label>
+      <select class="select" formControlName="tipo">
+        <option value="Entrada">Entrada</option>
+        <option value="Salida">Salida</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Cantidad *</label>
+      <input type="number" step="0.01" min="0.01" class="input" formControlName="cantidad" />
+    </div>
+    <div class="field">
+      <label>Material *</label>
+      <select class="select" formControlName="idMaterial">
+        @for (m of materiales(); track m.idMaterial) {
+          <option [value]="m.idMaterial">{{ m.nombre }} (Stock: {{ m.stockActual ?? 0 }})</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label>Almacén *</label>
+      <select class="select" formControlName="idAlmacen">
+        @for (a of almacenes(); track a.idAlmacen) {
+          <option [value]="a.idAlmacen">{{ a.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="field full">
+      <label>Motivo</label>
+      <textarea class="textarea" formControlName="motivo" placeholder="Compra, consumo en orden de trabajo, ajuste..."></textarea>
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="movModalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="movForm" class="btn btn-primary" [disabled]="saving()">
+      {{ saving() ? 'Registrando...' : 'Registrar movimiento' }}
+    </button>
+  </div>
+</app-modal>
+
+<app-confirm-dialog
+  [open]="deleteKind() !== null"
+  title="Eliminar registro"
+  [message]="'¿Eliminar ' + deleteLabel() + '?'"
+  [loading]="deleting()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="deleteKind.set(null)"
+/>
+

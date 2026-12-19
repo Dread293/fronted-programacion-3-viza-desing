@@ -1,0 +1,339 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Producción / Taller</div>
+      <h1 class="page-title">Producción · Asignar Trabajos</h1>
+      <p class="page-subtitle">Órdenes de trabajo, carga operativa y catálogo de tipos</p>
+    </div>
+    <div class="page-actions">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn" [class.active]="activeTab() === 'ordenes'" (click)="activeTab.set('ordenes')">
+          Órdenes ({{ ordenes().length }})
+        </button>
+        <button type="button" class="tab-btn" [class.active]="activeTab() === 'tipos'" (click)="activeTab.set('tipos')">
+          Tipos de trabajo ({{ tipos().length }})
+        </button>
+      </div>
+      @if (activeTab() === 'ordenes' && canCreateOrden()) {
+        <button type="button" class="btn btn-primary" (click)="openCreateOrden()">
+          <app-icon name="plus" [size]="16" />
+          Asignar trabajo
+        </button>
+      } @else if (activeTab() === 'tipos' && auth.isAdmin()) {
+        <button type="button" class="btn btn-primary" (click)="openCreateTipo()">
+          <app-icon name="plus" [size]="16" />
+          Nuevo tipo
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (!auth.canSeePrices()) {
+    <div class="rnf-banner">
+      <app-icon name="lock" [size]="16" />
+      <span>Esta vista no incluye precios, costos ni montos (RNF_06).</span>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  @if (loading()) {
+    <app-skeleton variant="cards" [rows]="2" [cols]="2" />
+    <app-skeleton variant="table" [rows]="5" [cols]="5" />
+  } @else if (activeTab() === 'ordenes') {
+    <!-- Workload bars (Figma 224:3311) -->
+    @if (!isTallerView() && workloadStats().length > 0) {
+      <section class="glass-panel workload-card">
+        <div class="wl-header">
+          <h3>Carga de trabajo actual</h3>
+        </div>
+        <div class="wl-list">
+          @for (w of workloadStats(); track w.nombre) {
+            <div class="wl-item">
+              <div class="wl-row">
+                <strong>{{ w.nombre }}</strong>
+                <span>{{ w.activas }} activa(s) · {{ w.pct }}%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" [style.width.%]="w.pct"></div>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <div class="toolbar">
+      <div class="search-box">
+        <app-icon name="search" [size]="17" />
+        <input
+          type="search"
+          class="input"
+          placeholder="Buscar tarea, operario o estado..."
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </div>
+    </div>
+
+    @if (isTallerView()) {
+      <!-- Workshop Task Cards (Figma 186:1710) -->
+      <div class="tasks-grid">
+        @for (o of filteredOrdenes(); track o.idTarea) {
+          <article class="task-card glass-panel">
+            <div class="task-accent-bar"></div>
+            <div class="task-head">
+              <strong>{{ o.tipoTarea || 'Orden #' + o.idTarea }} · {{ pedidoLabel(o.idPedido) }}</strong>
+              <app-status-badge [value]="o.estado" />
+            </div>
+            <div class="task-progress">
+              <div class="wl-row">
+                <small>Avance</small>
+                <strong>{{ o.avancePct ?? 0 }}%</strong>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" [style.width.%]="o.avancePct ?? 0"></div>
+              </div>
+            </div>
+            <div class="task-actions">
+              <button type="button" class="btn btn-secondary btn-sm" (click)="quickSetAvance(o, 15, 'En Proceso')">
+                Iniciar
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="openAvanceModal(o)">
+                Avance
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" (click)="quickSetAvance(o, 100, 'Completada')">
+                Finalizar
+              </button>
+            </div>
+          </article>
+        } @empty {
+          <div class="glass-panel empty-state" style="grid-column:1/-1;">
+            <strong>No hay órdenes asignadas</strong>
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tarea</th>
+                <th>Pedido</th>
+                <th>Ejecutor</th>
+                <th>Avance</th>
+                <th>Estado</th>
+                <th>Fecha límite</th>
+                <th style="text-align:right;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (o of filteredOrdenes(); track o.idTarea) {
+                <tr>
+                  <td class="cell-strong">{{ o.tipoTarea || 'Orden #' + o.idTarea }}</td>
+                  <td>{{ pedidoLabel(o.idPedido) }}</td>
+                  <td>{{ o.nombreEjecutor || 'Sin asignar' }}</td>
+                  <td style="min-width:140px;">
+                    <div style="display:flex;align-items:center;gap:.5rem;">
+                      <div class="progress-track" style="flex:1;">
+                        <div class="progress-fill" [style.width.%]="o.avancePct ?? 0"></div>
+                      </div>
+                      <small>{{ o.avancePct ?? 0 }}%</small>
+                    </div>
+                  </td>
+                  <td><app-status-badge [value]="o.estado" /></td>
+                  <td>{{ o.fechaFin ? (o.fechaFin | date: 'dd/MM/yyyy') : '—' }}</td>
+                  <td>
+                    <div class="cell-actions">
+                      @if (canUpdateAvance()) {
+                        <button type="button" class="btn btn-secondary btn-sm" (click)="openAvanceModal(o)">Avance</button>
+                      }
+                      @if (auth.isAdmin()) {
+                        <button type="button" class="btn btn-ghost btn-icon" (click)="deleteOrdenTarget.set(o)" title="Eliminar">
+                          <app-icon name="trash" [size]="16" />
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7"><div class="empty-state"><strong>No hay órdenes de trabajo</strong></div></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table header-neutral">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Unidad de medida</th>
+              @if (auth.canSeePrices()) {
+                <th>Precio base</th>
+              }
+              <th>Estado</th>
+              @if (auth.isAdmin()) {
+                <th style="text-align:right;">Acciones</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of tipos(); track t.idTipoTrabajo) {
+              <tr>
+                <td class="cell-strong">{{ t.nombre }}</td>
+                <td>{{ t.unidadMedida || '—' }}</td>
+                @if (auth.canSeePrices()) {
+                  <td>Bs {{ t.precioBase ?? 0 | number: '1.2-2' }}</td>
+                }
+                <td><app-status-badge [value]="t.estado" /></td>
+                @if (auth.isAdmin()) {
+                  <td>
+                    <div class="cell-actions">
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="openEditTipo(t)" title="Editar">
+                        <app-icon name="edit" [size]="16" />
+                      </button>
+                      <button type="button" class="btn btn-ghost btn-icon" (click)="deleteTipoTarget.set(t)" title="Desactivar">
+                        <app-icon name="trash" [size]="16" />
+                      </button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="auth.canSeePrices() ? 5 : 4">
+                  <div class="empty-state"><strong>No hay tipos de trabajo</strong></div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Modal Asignar Trabajo -->
+<app-modal [open]="ordenModalOpen()" title="Asignar orden de trabajo" (closed)="ordenModalOpen.set(false)">
+  <form modal-body id="ordenForm" [formGroup]="ordenForm" (ngSubmit)="saveOrden()" class="form-grid">
+    <div class="field">
+      <label>Pedido</label>
+      <select class="select" formControlName="idPedido">
+        <option [ngValue]="null">Sin pedido</option>
+        @for (p of pedidos(); track p.idPedido) {
+          <option [ngValue]="p.idPedido">{{ p.codigo || '#' + p.idPedido }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label>Tarea *</label>
+      <input class="input" formControlName="tipoTarea" placeholder="Corte, soldadura, instalación..." />
+    </div>
+    <div class="field">
+      <label>Empleado de taller</label>
+      <select class="select" formControlName="idUsuarioEjecuta">
+        <option [ngValue]="null">Sin asignar</option>
+        @for (u of personalTaller(); track u.usuarioId) {
+          <option [ngValue]="u.usuarioId">{{ u.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label>Fecha límite</label>
+      <input type="date" class="input" formControlName="fechaFin" />
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="ordenModalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="ordenForm" class="btn btn-primary" [disabled]="savingOrden()">
+      {{ savingOrden() ? 'Asignando...' : 'Asignar Trabajo' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- Modal Actualizar Avance -->
+<app-modal [open]="avanceTarget() !== null" title="Actualizar avance" (closed)="avanceTarget.set(null)">
+  <form modal-body id="avanceForm" [formGroup]="avanceForm" (ngSubmit)="saveAvance()" class="form-grid">
+    <div class="field full">
+      <label>Porcentaje de avance: {{ avanceForm.controls.avancePct.value }}%</label>
+      <input type="range" min="0" max="100" step="5" formControlName="avancePct" style="accent-color:var(--brand-red);width:100%;" />
+    </div>
+    <div class="field full">
+      <label>Estado</label>
+      <select class="select" formControlName="estado">
+        <option value="Pendiente">Pendiente</option>
+        <option value="En Proceso">En Proceso</option>
+        <option value="Completada">Completada</option>
+      </select>
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="avanceTarget.set(null)">Cancelar</button>
+    <button type="submit" form="avanceForm" class="btn btn-primary" [disabled]="savingAvance()">
+      {{ savingAvance() ? 'Guardando...' : 'Guardar avance' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- Modal Tipo de Trabajo -->
+<app-modal [open]="tipoModalOpen()" [title]="editingTipo() ? 'Editar tipo de trabajo' : 'Nuevo tipo de trabajo'" (closed)="tipoModalOpen.set(false)">
+  <form modal-body id="tipoForm" [formGroup]="tipoForm" (ngSubmit)="saveTipo()" class="form-grid">
+    <div class="field">
+      <label>Nombre *</label>
+      <input class="input" formControlName="nombre" placeholder="Letrero luminoso" />
+    </div>
+    <div class="field">
+      <label>Unidad de medida</label>
+      <input class="input" formControlName="unidadMedida" placeholder="m², unidad..." />
+    </div>
+    <div class="field">
+      <label>Precio base (Bs)</label>
+      <input type="number" step="0.01" class="input" formControlName="precioBase" />
+    </div>
+    <div class="field">
+      <label>Estado</label>
+      <select class="select" formControlName="estado">
+        <option value="Activo">Activo</option>
+        <option value="Inactivo">Inactivo</option>
+      </select>
+    </div>
+  </form>
+  <div modal-footer style="display:flex;gap:.65rem;">
+    <button type="button" class="btn btn-secondary" (click)="tipoModalOpen.set(false)">Cancelar</button>
+    <button type="submit" form="tipoForm" class="btn btn-primary" [disabled]="savingTipo()">
+      {{ savingTipo() ? 'Guardando...' : 'Guardar' }}
+    </button>
+  </div>
+</app-modal>
+
+<app-confirm-dialog
+  [open]="deleteOrdenTarget() !== null"
+  title="Eliminar orden de trabajo"
+  message="¿Eliminar esta orden de trabajo?"
+  [loading]="deleting()"
+  (confirmed)="confirmDeleteOrden()"
+  (cancelled)="deleteOrdenTarget.set(null)"
+/>
+
+<app-confirm-dialog
+  [open]="deleteTipoTarget() !== null"
+  title="Desactivar tipo de trabajo"
+  [message]="'¿Desactivar ' + (deleteTipoTarget()?.nombre ?? '') + '?'"
+  confirmLabel="Desactivar"
+  [loading]="deleting()"
+  (confirmed)="confirmDeleteTipo()"
+  (cancelled)="deleteTipoTarget.set(null)"
+/>
+
