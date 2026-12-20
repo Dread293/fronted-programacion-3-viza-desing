@@ -140,7 +140,7 @@ export class ProveedoresListComponent implements OnInit {
       next: () => {
         this.saving.set(false);
         this.modalOpen.set(false);
-        this.toast.success(editing ? 'Proveedor registrado.' : 'Proveedor actualizado.');
+        this.toast.success(editing ? 'Proveedor actualizado.' : 'Proveedor registrado.');
         this.load();
       },
       error: (err) => {
