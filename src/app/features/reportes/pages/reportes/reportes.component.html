@@ -1,0 +1,748 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Sistema</div>
+      <h1 class="page-title">Reportes</h1>
+      <p class="page-subtitle">Ventas, ingresos, pagos, compras e inventario en una sola vista</p>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="tabs" role="tablist">
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab() === 'proximos'"
+        (click)="activeTab.set('proximos')"
+      >
+        Próximos a vencer
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab() === 'ventas'"
+        (click)="activeTab.set('ventas')"
+      >
+        Ventas por período
+      </button>
+      @if (auth.isAdmin()) {
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'ingresos'"
+          (click)="activeTab.set('ingresos')"
+        >
+          Ingresos por período
+        </button>
+      }
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab() === 'pagos'"
+        (click)="activeTab.set('pagos')"
+      >
+        Pagos por método
+      </button>
+      @if (auth.isAdmin()) {
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'compras'"
+          (click)="activeTab.set('compras')"
+        >
+          Compras por estado
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'stock'"
+          (click)="activeTab.set('stock')"
+        >
+          Stock por almacén
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'bajostock'"
+          (click)="activeTab.set('bajostock')"
+        >
+          Bajo stock mínimo
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Pestaña: Pedidos próximos a vencer (GET api/Reportes/pedidos-proximos-vencer) -->
+  @if (activeTab() === 'proximos') {
+    <div
+      class="glass-panel"
+      style="padding: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end"
+    >
+      <div class="field" style="min-width: 180px">
+        <label for="rep-dias">Días hacia adelante</label>
+        <input
+          id="rep-dias"
+          type="number"
+          min="0"
+          class="input"
+          [value]="proximosDias()"
+          (input)="proximosDias.set($any($event.target).value)"
+        />
+      </div>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="proximosLoading()"
+        (click)="generarProximos()"
+      >
+        {{ proximosLoading() ? 'Generando...' : 'Generar reporte' }}
+      </button>
+    </div>
+
+    @if (proximosLoading()) {
+      <app-skeleton variant="table" [rows]="4" [cols]="8" />
+    } @else if (proximosError()) {
+      <div class="error-banner">{{ proximosError() }}</div>
+    } @else if (proximosData(); as rows) {
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="data-table" style="min-width: 720px">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Cliente</th>
+                <th>Entrega</th>
+                <th>Días rest.</th>
+                <th>Prioridad</th>
+                <th>Estado</th>
+                <th>Total</th>
+                <th>Saldo</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows; track $index) {
+                <tr>
+                  <td class="cell-strong">{{ r.codigo || '—' }}</td>
+                  <td>{{ r.cliente }}</td>
+                  <td>{{ r.fechaEntrega ? (r.fechaEntrega | date: 'dd/MM/yyyy') : '—' }}</td>
+                  <td>
+                    @if (r.diasRestantes === 0) {
+                      <span style="color: var(--brand-red); font-weight: 600">Vence hoy</span>
+                    } @else {
+                      <span style="color: var(--text-muted)">Faltan {{ r.diasRestantes }} d</span>
+                    }
+                  </td>
+                  <td><app-status-badge [value]="r.prioridad || 'Normal'" /></td>
+                  <td><app-status-badge [value]="r.estado" /></td>
+                  <td>Bs {{ r.total | number: '1.2-2' }}</td>
+                  <td>Bs {{ r.saldo | number: '1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="8">
+                    <div class="empty-state">
+                      <strong>No hay pedidos por vencer</strong>
+                      <span>Ningún pedido activo entrega en el rango de días indicado.</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span>{{ rows.length }} pedidos en el rango</span>
+        </div>
+      </div>
+    } @else {
+      <div class="table-card">
+        <div class="empty-state">
+          <strong>Sin datos generados</strong>
+          <span>Ajusta los filtros y pulsa “Generar reporte”.</span>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Pestaña: Ventas por período (GET api/Reportes/ventas-periodo) -->
+  @if (activeTab() === 'ventas') {
+    <div
+      class="glass-panel"
+      style="padding: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end"
+    >
+      <div class="field">
+        <label for="rep-vent-desde">Desde</label>
+        <input
+          id="rep-vent-desde"
+          type="date"
+          class="input"
+          [value]="ventasDesde()"
+          (input)="ventasDesde.set($any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label for="rep-vent-hasta">Hasta</label>
+        <input
+          id="rep-vent-hasta"
+          type="date"
+          class="input"
+          [value]="ventasHasta()"
+          (input)="ventasHasta.set($any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label for="rep-vent-agrup">Agrupación</label>
+        <select
+          id="rep-vent-agrup"
+          class="select"
+          [value]="ventasAgrupacion()"
+          (change)="ventasAgrupacion.set($any($event.target).value)"
+        >
+          <option value="mes">Mensual</option>
+          <option value="dia">Diario</option>
+        </select>
+      </div>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="ventasLoading()"
+        (click)="generarVentas()"
+      >
+        {{ ventasLoading() ? 'Generando...' : 'Generar reporte' }}
+      </button>
+    </div>
+
+    @if (ventasLoading()) {
+      <app-skeleton variant="table" [rows]="4" [cols]="4" />
+    } @else if (ventasError()) {
+      <div class="error-banner">{{ ventasError() }}</div>
+    } @else if (ventasData(); as rows) {
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="data-table" style="min-width: 520px">
+            <thead>
+              <tr>
+                <th>Período</th>
+                <th>Pedidos</th>
+                <th>Total facturado</th>
+                <th>Saldo pendiente</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows; track r.periodo) {
+                <tr>
+                  <td class="cell-strong">{{ r.periodo }}</td>
+                  <td>{{ r.cantidadPedidos }}</td>
+                  <td>Bs {{ r.totalFacturado | number: '1.2-2' }}</td>
+                  <td>Bs {{ r.saldoPendiente | number: '1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">
+                    <div class="empty-state">
+                      <strong>Sin ventas en el rango</strong>
+                      <span>No hay pedidos que no estén cancelados en el período consultado.</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span>
+            Total facturado: Bs {{ totalVentasFacturado() | number: '1.2-2' }} · Saldo pendiente: Bs
+            {{ totalVentasSaldo() | number: '1.2-2' }}
+          </span>
+        </div>
+      </div>
+    } @else {
+      <div class="table-card">
+        <div class="empty-state">
+          <strong>Sin datos generados</strong>
+          <span>Ajusta los filtros y pulsa “Generar reporte”.</span>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Pestaña: Ingresos por período (GET api/Reportes/ingresos-periodo, solo Administrador) -->
+  @if (auth.isAdmin() && activeTab() === 'ingresos') {
+    <div
+      class="glass-panel"
+      style="padding: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end"
+    >
+      <div class="field">
+        <label for="rep-ing-desde">Desde</label>
+        <input
+          id="rep-ing-desde"
+          type="date"
+          class="input"
+          [value]="ingresosDesde()"
+          (input)="ingresosDesde.set($any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label for="rep-ing-hasta">Hasta</label>
+        <input
+          id="rep-ing-hasta"
+          type="date"
+          class="input"
+          [value]="ingresosHasta()"
+          (input)="ingresosHasta.set($any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label for="rep-ing-agrup">Agrupación</label>
+        <select
+          id="rep-ing-agrup"
+          class="select"
+          [value]="ingresosAgrupacion()"
+          (change)="ingresosAgrupacion.set($any($event.target).value)"
+        >
+          <option value="mes">Mensual</option>
+          <option value="dia">Diario</option>
+        </select>
+      </div>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="ingresosLoading()"
+        (click)="generarIngresos()"
+      >
+        {{ ingresosLoading() ? 'Generando...' : 'Generar reporte' }}
+      </button>
+    </div>
+
+    @if (ingresosLoading()) {
+      <app-skeleton variant="table" [rows]="4" [cols]="3" />
+    } @else if (ingresosError()) {
+      <div class="error-banner">{{ ingresosError() }}</div>
+    } @else if (ingresosData(); as rows) {
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="data-table" style="min-width: 420px">
+            <thead>
+              <tr>
+                <th>Período</th>
+                <th>Pagos</th>
+                <th>Total ingresos</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows; track r.periodo) {
+                <tr>
+                  <td class="cell-strong">{{ r.periodo }}</td>
+                  <td>{{ r.cantidadPagos }}</td>
+                  <td>Bs {{ r.totalIngresos | number: '1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3">
+                    <div class="empty-state">
+                      <strong>Sin ingresos en el rango</strong>
+                      <span>No hay pagos registrados en el período consultado.</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span>Total ingresos: Bs {{ totalIngresosPeriodo() | number: '1.2-2' }}</span>
+        </div>
+      </div>
+    } @else {
+      <div class="table-card">
+        <div class="empty-state">
+          <strong>Sin datos generados</strong>
+          <span>Ajusta los filtros y pulsa “Generar reporte”.</span>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Pestaña: Pagos por método y tipo (GET api/Reportes/pagos-metodo-tipo) -->
+  @if (activeTab() === 'pagos') {
+    <div
+      class="glass-panel"
+      style="padding: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end"
+    >
+      <div class="field">
+        <label for="rep-pag-desde">Desde</label>
+        <input
+          id="rep-pag-desde"
+          type="date"
+          class="input"
+          [value]="pagosDesde()"
+          (input)="pagosDesde.set($any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label for="rep-pag-hasta">Hasta</label>
+        <input
+          id="rep-pag-hasta"
+          type="date"
+          class="input"
+          [value]="pagosHasta()"
+          (input)="pagosHasta.set($any($event.target).value)"
+        />
+      </div>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="pagosLoading()"
+        (click)="generarPagos()"
+      >
+        {{ pagosLoading() ? 'Generando...' : 'Generar reporte' }}
+      </button>
+    </div>
+
+    @if (pagosLoading()) {
+      <app-skeleton variant="table" [rows]="4" [cols]="5" />
+    } @else if (pagosError()) {
+      <div class="error-banner">{{ pagosError() }}</div>
+    } @else if (pagosData(); as rows) {
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="data-table" style="min-width: 620px">
+            <thead>
+              <tr>
+                <th>Método</th>
+                <th>Tipo</th>
+                <th>Cantidad</th>
+                <th>Total</th>
+                <th style="min-width: 180px">Participación</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows; track r.metodo + r.tipo) {
+                <tr>
+                  <td class="cell-strong">{{ r.metodo }}</td>
+                  <td>{{ r.tipo }}</td>
+                  <td>{{ r.cantidad }}</td>
+                  <td>Bs {{ r.total | number: '1.2-2' }}</td>
+                  <td>
+                    <div style="display: flex; align-items: center; gap: 0.5rem">
+                      <div class="progress-track" style="flex: 1">
+                        <div class="progress-fill" [style.width.%]="r.porcentaje / 2"></div>
+                      </div>
+                      <span style="white-space: nowrap">{{ r.porcentaje | number: '1.0-1' }}%</span>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5">
+                    <div class="empty-state">
+                      <strong>Sin pagos en el rango</strong>
+                      <span>No hay pagos registrados en el período consultado.</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span>Total: Bs {{ totalPagosMetodo() | number: '1.2-2' }}</span>
+        </div>
+      </div>
+    } @else {
+      <div class="table-card">
+        <div class="empty-state">
+          <strong>Sin datos generados</strong>
+          <span>Ajusta los filtros y pulsa “Generar reporte”.</span>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Pestaña: Compras por período y estado (GET api/Reportes/compras-periodo-estado, solo Administrador) -->
+  @if (auth.isAdmin() && activeTab() === 'compras') {
+    <div
+      class="glass-panel"
+      style="padding: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end"
+    >
+      <div class="field">
+        <label for="rep-comp-desde">Desde</label>
+        <input
+          id="rep-comp-desde"
+          type="date"
+          class="input"
+          [value]="comprasDesde()"
+          (input)="comprasDesde.set($any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label for="rep-comp-hasta">Hasta</label>
+        <input
+          id="rep-comp-hasta"
+          type="date"
+          class="input"
+          [value]="comprasHasta()"
+          (input)="comprasHasta.set($any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label for="rep-comp-agrup">Agrupación</label>
+        <select
+          id="rep-comp-agrup"
+          class="select"
+          [value]="comprasAgrupacion()"
+          (change)="comprasAgrupacion.set($any($event.target).value)"
+        >
+          <option value="mes">Mensual</option>
+          <option value="dia">Diario</option>
+        </select>
+      </div>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="comprasLoading()"
+        (click)="generarCompras()"
+      >
+        {{ comprasLoading() ? 'Generando...' : 'Generar reporte' }}
+      </button>
+    </div>
+
+    @if (comprasLoading()) {
+      <app-skeleton variant="table" [rows]="4" [cols]="4" />
+    } @else if (comprasError()) {
+      <div class="error-banner">{{ comprasError() }}</div>
+    } @else if (comprasData(); as rows) {
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="data-table" style="min-width: 520px">
+            <thead>
+              <tr>
+                <th>Período</th>
+                <th>Estado</th>
+                <th>Cantidad</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows; track r.periodo + r.estado) {
+                <tr>
+                  <td class="cell-strong">{{ r.periodo }}</td>
+                  <td><app-status-badge [value]="r.estado" /></td>
+                  <td>{{ r.cantidadCompras }}</td>
+                  <td>Bs {{ r.total | number: '1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">
+                    <div class="empty-state">
+                      <strong>Sin compras en el rango</strong>
+                      <span>No hay compras registradas en el período consultado.</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span>Total: Bs {{ totalComprasEstado() | number: '1.2-2' }}</span>
+        </div>
+      </div>
+    } @else {
+      <div class="table-card">
+        <div class="empty-state">
+          <strong>Sin datos generados</strong>
+          <span>Ajusta los filtros y pulsa “Generar reporte”.</span>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Pestaña: Stock por material y almacén (GET api/Reportes/stock-material-almacen, solo Administrador) -->
+  @if (auth.isAdmin() && activeTab() === 'stock') {
+    <div
+      class="glass-panel"
+      style="padding: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end"
+    >
+      <div class="field">
+        <label for="rep-stock-alm">Almacén</label>
+        <select
+          id="rep-stock-alm"
+          class="select"
+          [value]="stockAlmacenId() ?? ''"
+          (change)="stockAlmacenId.set(toIdOrNull($any($event.target).value))"
+        >
+          <option value="">Todos</option>
+          @for (a of almacenes(); track a.idAlmacen) {
+            <option [value]="a.idAlmacen">{{ a.nombre }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rep-stock-cat">Categoría</label>
+        <select
+          id="rep-stock-cat"
+          class="select"
+          [value]="stockCategoriaId() ?? ''"
+          (change)="stockCategoriaId.set(toIdOrNull($any($event.target).value))"
+        >
+          <option value="">Todas</option>
+          @for (c of categorias(); track c.idCategoria) {
+            <option [value]="c.idCategoria">{{ c.nombre }}</option>
+          }
+        </select>
+      </div>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="stockLoading()"
+        (click)="generarStock()"
+      >
+        {{ stockLoading() ? 'Generando...' : 'Generar reporte' }}
+      </button>
+    </div>
+
+    @if (stockLoading()) {
+      <app-skeleton variant="table" [rows]="5" [cols]="7" />
+    } @else if (stockError()) {
+      <div class="error-banner">{{ stockError() }}</div>
+    } @else if (stockData(); as rows) {
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="data-table" style="min-width: 720px">
+            <thead>
+              <tr>
+                <th>Almacén</th>
+                <th>Material</th>
+                <th>Categoría</th>
+                <th>Unidad</th>
+                <th>Cantidad</th>
+                <th>Mínimo</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows; track r.almacenId + '-' + r.materialId) {
+                <tr>
+                  <td>{{ r.almacen }}</td>
+                  <td class="cell-strong">{{ r.material || 'Material #' + r.materialId }}</td>
+                  <td>{{ r.categoria }}</td>
+                  <td>{{ r.unidad || '—' }}</td>
+                  <td>{{ r.cantidad | number: '1.2-2' }}</td>
+                  <td>{{ r.stockMinimo | number: '1.2-2' }}</td>
+                  <td><app-status-badge [value]="r.bajoStock ? 'Bajo stock' : 'OK'" /></td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7">
+                    <div class="empty-state">
+                      <strong>Sin stock para el filtro</strong>
+                      <span>No hay registros de stock con los criterios seleccionados.</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span>{{ rows.length }} registros</span>
+        </div>
+      </div>
+    } @else {
+      <div class="table-card">
+        <div class="empty-state">
+          <strong>Sin datos generados</strong>
+          <span>Ajusta los filtros y pulsa “Generar reporte”.</span>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Pestaña: Materiales bajo stock mínimo (GET api/Reportes/materiales-bajo-stock-minimo, solo Administrador) -->
+  @if (auth.isAdmin() && activeTab() === 'bajostock') {
+    <div
+      class="glass-panel"
+      style="padding: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end"
+    >
+      <div class="field">
+        <label for="rep-bajo-cat">Categoría</label>
+        <select
+          id="rep-bajo-cat"
+          class="select"
+          [value]="bajoCategoriaId() ?? ''"
+          (change)="bajoCategoriaId.set(toIdOrNull($any($event.target).value))"
+        >
+          <option value="">Todas</option>
+          @for (c of categorias(); track c.idCategoria) {
+            <option [value]="c.idCategoria">{{ c.nombre }}</option>
+          }
+        </select>
+      </div>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="bajoLoading()"
+        (click)="generarBajoStock()"
+      >
+        {{ bajoLoading() ? 'Generando...' : 'Generar reporte' }}
+      </button>
+    </div>
+
+    @if (bajoLoading()) {
+      <app-skeleton variant="table" [rows]="4" [cols]="6" />
+    } @else if (bajoError()) {
+      <div class="error-banner">{{ bajoError() }}</div>
+    } @else if (bajoData(); as rows) {
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="data-table" style="min-width: 620px">
+            <thead>
+              <tr>
+                <th>Material</th>
+                <th>Categoría</th>
+                <th>Unidad</th>
+                <th>Stock actual</th>
+                <th>Stock mínimo</th>
+                <th>Déficit</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows; track r.materialId) {
+                <tr>
+                  <td class="cell-strong">{{ r.material || 'Material #' + r.materialId }}</td>
+                  <td>{{ r.categoria }}</td>
+                  <td>{{ r.unidad || '—' }}</td>
+                  <td>{{ r.stockActual | number: '1.2-2' }}</td>
+                  <td>{{ r.stockMinimo | number: '1.2-2' }}</td>
+                  <td style="color: var(--brand-red); font-weight: 600">
+                    {{ r.deficit | number: '1.2-2' }}
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6">
+                    <div class="empty-state">
+                      <strong>Ningún material bajo el mínimo</strong>
+                      <span>Todos los materiales están por encima de su stock mínimo.</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span>{{ rows.length }} materiales con déficit</span>
+        </div>
+      </div>
+    } @else {
+      <div class="table-card">
+        <div class="empty-state">
+          <strong>Sin datos generados</strong>
+          <span>Ajusta los filtros y pulsa “Generar reporte”.</span>
+        </div>
+      </div>
+    }
+  }
+</div>

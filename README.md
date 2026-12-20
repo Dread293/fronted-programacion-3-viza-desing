@@ -18,7 +18,7 @@ Frontend desarrollado en **Angular 22** para el sistema de gestión del taller d
 | **Gabriel Elvis Solano Cruz** | `clientes/`, `pedidos/` (incluye `proformas`) | ✅ Implementado |
 | **Melany Abel Peralta** | `disenos/`, `produccion/`, `equipos/` | ✅ Implementado |
 | **Liz Katherin Castro Arenas** | `inventario/` (materiales, categorías, almacenes, stock, movimientos) | ✅ Implementado |
-| Mihael Rodrigo Calvetty Maigua | `proveedores/`, `compras/`, `reportes/` | ⏭️ Omitido a solicitud |
+| Mihael Rodrigo Calvetty Maigua | `proveedores/`, `compras/`, `reportes/` | ✅ Implementado |
 | Yeltsin Pool Sardina Bautista | `finanzas/`, `comunicaciones/`, `notificaciones/` | ⏭️ Omitido a solicitud |
 
 ## Cómo ejecutarlo

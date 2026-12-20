@@ -1,0 +1,450 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Abastecimiento</div>
+      <h1 class="page-title">Compras</h1>
+      <p class="page-subtitle">Órdenes de compra de materiales por proveedor</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" (click)="openCreate()">
+        <app-icon name="plus" [size]="16" />
+        Nueva compra
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="search-box">
+      <app-icon name="search" [size]="17" />
+      <input
+        type="search"
+        class="input"
+        placeholder="Buscar por número, proveedor o estado..."
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+    <select
+      class="select"
+      style="width: auto; min-width: 170px"
+      [value]="filterEstado()"
+      (change)="filterEstado.set($any($event.target).value)"
+      aria-label="Filtrar por estado"
+    >
+      <option value="">Todos los estados</option>
+      @for (e of estados; track e) {
+        <option [value]="e">{{ e }}</option>
+      }
+    </select>
+    <button type="button" class="btn btn-secondary btn-sm" (click)="load()">
+      <app-icon name="refresh" [size]="15" />
+      Actualizar
+    </button>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton variant="table" [rows]="5" [cols]="6" />
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Proveedor</th>
+              <th>Fecha</th>
+              <th>Estado</th>
+              <th>Total</th>
+              <th style="text-align: right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of filtered(); track c.compraId) {
+              <tr>
+                <td class="cell-strong">{{ c.numero }}</td>
+                <td>{{ c.proveedorNombre }}</td>
+                <td>{{ c.fechaCompra ? (c.fechaCompra | date: 'dd/MM/yyyy') : '—' }}</td>
+                <td><app-status-badge [value]="c.estado" /></td>
+                <td class="cell-strong">Bs {{ c.total ?? 0 | number: '1.2-2' }}</td>
+                <td>
+                  <div class="cell-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="openDetail(c)">
+                      Detalle
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">
+                  <div class="empty-state">
+                    <strong>No hay compras registradas</strong>
+                    <span>Registra tu primera compra con el botón “Nueva compra”.</span>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <span>Mostrando {{ compras().length }} de {{ compras().length }} compras</span>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Modal Crear Compra (POST /api/Compra) -->
+<app-modal
+  [open]="createModalOpen()"
+  title="Registrar nueva compra"
+  size="lg"
+  (closed)="createModalOpen.set(false)"
+>
+  <form
+    modal-body
+    id="compraForm"
+    [formGroup]="form"
+    (ngSubmit)="save()"
+    style="display: flex; flex-direction: column; gap: 1.1rem"
+  >
+    @if (modalError()) {
+      <div class="error-banner">{{ modalError() }}</div>
+    }
+    <div class="form-grid">
+      <div class="field">
+        <label for="c-num">Número de compra *</label>
+        <input id="c-num" class="input" formControlName="numero" placeholder="CMP-0001" />
+        @if (form.controls.numero.touched && form.controls.numero.invalid) {
+          <span class="field-error">El número de compra es obligatorio.</span>
+        }
+      </div>
+      <div class="field">
+        <label for="c-proveedor">Proveedor *</label>
+        <select id="c-proveedor" class="select" formControlName="proveedorId">
+          <option [ngValue]="null">Seleccionar...</option>
+          @for (p of proveedores(); track p.proveedorId) {
+            <option [ngValue]="p.proveedorId">{{ p.nombre }} — {{ p.tipoInsumo }}</option>
+          }
+        </select>
+        @if (form.controls.proveedorId.touched && form.controls.proveedorId.invalid) {
+          <span class="field-error">Selecciona un proveedor.</span>
+        }
+      </div>
+    </div>
+
+    <div
+      style="
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-top: 1px solid var(--border-subtle);
+        padding-top: 0.85rem;
+      "
+    >
+      <strong>Materiales de la compra</strong>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="addDetalle()">
+        <app-icon name="plus" [size]="14" />
+        Agregar material
+      </button>
+    </div>
+
+    <div formArrayName="detalles" style="display: flex; flex-direction: column; gap: 0.8rem">
+      @for (d of detalles.controls; track $index; let i = $index) {
+        <div
+          [formGroupName]="i"
+          class="glass-panel"
+          style="
+            padding: 0.9rem;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.65rem;
+          "
+        >
+          <div class="field" style="grid-column: span 2">
+            <label>Material</label>
+            <select class="select" formControlName="materialId">
+              <option [ngValue]="null">Seleccionar...</option>
+              @for (m of materiales(); track m.idMaterial) {
+                <option [ngValue]="m.idMaterial">
+                  {{ m.nombre || 'Material #' + m.idMaterial
+                  }}{{ m.unidad ? ' · ' + m.unidad : '' }}
+                </option>
+              }
+            </select>
+            @if (d.get('materialId')?.touched && d.get('materialId')?.invalid) {
+              <span class="field-error">Selecciona un material.</span>
+            }
+          </div>
+          <div class="field">
+            <label>Cant.</label>
+            <input
+              type="number"
+              class="input"
+              formControlName="cantidad"
+              (input)="recalculateDetalle(i)"
+            />
+            @if (d.get('cantidad')?.touched && d.get('cantidad')?.invalid) {
+              <span class="field-error">La cantidad mínima es 1.</span>
+            }
+          </div>
+          <div class="field">
+            <label>P. unit. (Bs)</label>
+            <input
+              type="number"
+              step="0.01"
+              class="input"
+              formControlName="precioUnitario"
+              (input)="recalculateDetalle(i)"
+            />
+            @if (d.get('precioUnitario')?.touched && d.get('precioUnitario')?.invalid) {
+              <span class="field-error">El precio debe ser mayor que 0.</span>
+            }
+          </div>
+          <div
+            style="
+              grid-column: 1/-1;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <small style="color: var(--text-muted)">
+              Subtotal: <strong>Bs {{ d.get('subtotal')?.value ?? 0 | number: '1.2-2' }}</strong>
+            </small>
+            @if (detalles.length > 1) {
+              <button type="button" class="btn btn-danger btn-sm" (click)="removeDetalle(i)">
+                Quitar
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <div
+      style="
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 0.5rem;
+        border-top: 1px solid var(--border-subtle);
+        padding-top: 0.75rem;
+      "
+    >
+      <span style="color: var(--text-muted); font-size: 0.88rem">Total de la compra</span>
+      <strong>Bs {{ form.controls.total.value | number: '1.2-2' }}</strong>
+    </div>
+  </form>
+  <div modal-footer style="display: flex; gap: 0.65rem">
+    <button type="button" class="btn btn-secondary" (click)="createModalOpen.set(false)">
+      Cancelar
+    </button>
+    <button type="submit" form="compraForm" class="btn btn-primary" [disabled]="saving()">
+      {{ saving() ? 'Guardando...' : 'Guardar compra' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- Modal Detalle de Compra (GET /api/Compra/{id} + PATCH inline) -->
+<app-modal
+  [open]="detailOpen()"
+  [title]="detailData() ? 'Compra ' + detailData()!.numero : 'Detalle de compra'"
+  size="lg"
+  (closed)="detailOpen.set(false)"
+>
+  <div modal-body style="display: flex; flex-direction: column; gap: 1.1rem">
+    @if (detailLoading()) {
+      <app-skeleton variant="form" [rows]="3" />
+    } @else if (detailData(); as c) {
+      <div
+        style="
+          display: flex;
+          flex-wrap: wrap;
+          gap: 1rem;
+          justify-content: space-between;
+          align-items: center;
+        "
+      >
+        <div>
+          <div style="color: var(--text-muted); font-size: 0.82rem">Proveedor</div>
+          <strong>{{ c.proveedorNombre }}</strong>
+        </div>
+        <div>
+          <div style="color: var(--text-muted); font-size: 0.82rem">Fecha de compra</div>
+          <strong>{{ c.fechaCompra ? (c.fechaCompra | date: 'dd/MM/yyyy') : '—' }}</strong>
+        </div>
+        <div>
+          <div style="color: var(--text-muted); font-size: 0.82rem">Estado actual</div>
+          <app-status-badge [value]="c.estado" />
+        </div>
+        <div>
+          <div style="color: var(--text-muted); font-size: 0.82rem">Total</div>
+          <strong>Bs {{ c.total ?? 0 | number: '1.2-2' }}</strong>
+        </div>
+      </div>
+
+      @if (editError()) {
+        <div class="error-banner">{{ editError() }}</div>
+      }
+
+      <!-- Edición rápida: número, estado y proveedor (PATCH /api/Compra/{id}) -->
+      <form
+        [formGroup]="editForm"
+        (ngSubmit)="submitEdit()"
+        class="glass-panel"
+        style="
+          padding: 1rem;
+          display: grid;
+          grid-template-columns: 1fr 1fr 1.4fr auto;
+          gap: 0.75rem;
+          align-items: end;
+        "
+      >
+        <div class="field">
+          <label>Número</label>
+          <input class="input" formControlName="numero" />
+          @if (editForm.controls.numero.touched && editForm.controls.numero.invalid) {
+            <span class="field-error">El número es obligatorio.</span>
+          }
+        </div>
+        <div class="field">
+          <label>Estado</label>
+          <select class="select" formControlName="estado">
+            @for (e of estados; track e) {
+              <option [value]="e">{{ e }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label>Proveedor</label>
+          <select class="select" formControlName="proveedorId">
+            @for (p of proveedores(); track p.proveedorId) {
+              <option [ngValue]="p.proveedorId">{{ p.nombre }}</option>
+            }
+          </select>
+          @if (editForm.controls.proveedorId.touched && editForm.controls.proveedorId.invalid) {
+            <span class="field-error">Selecciona un proveedor.</span>
+          }
+        </div>
+        <button type="submit" class="btn btn-primary" [disabled]="savingEdit()">
+          {{ savingEdit() ? '...' : 'Guardar cambios' }}
+        </button>
+      </form>
+
+      <div>
+        <strong style="display: block; margin-bottom: 0.5rem"
+          >Materiales ({{ c.detalles.length }})</strong
+        >
+        <div class="table-scroll">
+          <table class="data-table header-neutral" style="min-width: 460px">
+            <thead>
+              <tr>
+                <th>Material</th>
+                <th>Cantidad</th>
+                <th>P. unit.</th>
+                <th>Subtotal</th>
+                <th style="text-align: right"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of c.detalles; track d.detalleCompraId) {
+                <tr>
+                  <td class="cell-strong">{{ d.material || getMaterialNombre(d.materialId) }}</td>
+                  <td>{{ d.cantidad }}</td>
+                  <td>Bs {{ d.precioUnitario | number: '1.2-2' }}</td>
+                  <td>Bs {{ d.subtotal | number: '1.2-2' }}</td>
+                  <td style="text-align: right">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-icon"
+                      (click)="openDetalleEdit(d)"
+                      title="Editar detalle"
+                      aria-label="Editar detalle"
+                    >
+                      <app-icon name="edit" [size]="15" />
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" style="text-align: center; color: var(--text-muted)">
+                    Sin materiales registrados.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  </div>
+  <div modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="detailOpen.set(false)">Cerrar</button>
+  </div>
+</app-modal>
+
+<!-- Modal Editar Detalle (PATCH /api/Compra/{id}/detalles/{idDetalle}) -->
+<app-modal
+  [open]="detalleEditOpen()"
+  [title]="
+    'Editar detalle' + (detalleEditing()?.material ? ' · ' + detalleEditing()!.material : '')
+  "
+  (closed)="detalleEditOpen.set(false)"
+>
+  <form
+    modal-body
+    id="detalleForm"
+    [formGroup]="detalleForm"
+    (ngSubmit)="submitDetalleEdit()"
+    class="form-grid"
+  >
+    @if (detalleError()) {
+      <div class="error-banner full">{{ detalleError() }}</div>
+    }
+    <div class="field full">
+      <label>Material</label>
+      <select class="select" formControlName="materialId">
+        @for (m of materiales(); track m.idMaterial) {
+          <option [ngValue]="m.idMaterial">
+            {{ m.nombre || 'Material #' + m.idMaterial }}{{ m.unidad ? ' · ' + m.unidad : '' }}
+          </option>
+        }
+      </select>
+      @if (detalleForm.controls.materialId.touched && detalleForm.controls.materialId.invalid) {
+        <span class="field-error">Selecciona un material.</span>
+      }
+    </div>
+    <div class="field">
+      <label>Cantidad</label>
+      <input type="number" class="input" formControlName="cantidad" />
+      @if (detalleForm.controls.cantidad.touched && detalleForm.controls.cantidad.invalid) {
+        <span class="field-error">La cantidad mínima es 1.</span>
+      }
+    </div>
+    <div class="field">
+      <label>P. unit. (Bs)</label>
+      <input type="number" step="0.01" class="input" formControlName="precioUnitario" />
+      @if (
+        detalleForm.controls.precioUnitario.touched && detalleForm.controls.precioUnitario.invalid
+      ) {
+        <span class="field-error">El precio debe ser mayor que 0.</span>
+      }
+    </div>
+  </form>
+  <div modal-footer style="display: flex; gap: 0.65rem">
+    <button type="button" class="btn btn-secondary" (click)="detalleEditOpen.set(false)">
+      Cancelar
+    </button>
+    <button type="submit" form="detalleForm" class="btn btn-primary" [disabled]="detalleSaving()">
+      {{ detalleSaving() ? 'Guardando...' : 'Guardar cambios' }}
+    </button>
+  </div>
+</app-modal>

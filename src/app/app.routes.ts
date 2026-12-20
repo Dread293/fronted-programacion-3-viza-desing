@@ -95,8 +95,35 @@ export const routes: Routes = [
             (m) => m.InventarioListComponent
           ),
       },
-      // NOTA: Los módulos de MIHAEL (proveedores, compras, reportes)
-      // y YELTSIN (finanzas, comunicaciones, notificaciones) NO se incluyen.
+      // MIHAEL: Proveedores, compras y reportes
+      {
+        path: 'proveedores',
+        canActivate: [roleGuard],
+        data: { roles: ['Administrador'] },
+        loadComponent: () =>
+          import('./features/proveedores/pages/proveedores-list/proveedores-list.component').then(
+            (m) => m.ProveedoresListComponent
+          ),
+      },
+      {
+        path: 'compras',
+        canActivate: [roleGuard],
+        data: { roles: ['Administrador'] },
+        loadComponent: () =>
+          import('./features/compras/pages/compras-list/compras-list.component').then(
+            (m) => m.ComprasListComponent
+          ),
+      },
+      {
+        path: 'reportes',
+        canActivate: [roleGuard],
+        data: { roles: ['Administrador', 'Secretaria'] },
+        loadComponent: () =>
+          import('./features/reportes/pages/reportes/reportes.component').then(
+            (m) => m.ReportesComponent
+          ),
+      },
+      // NOTA: Los módulos de YELTSIN (finanzas, comunicaciones, notificaciones) NO se incluyen.
     ],
   },
   { path: '**', redirectTo: 'inicio' },

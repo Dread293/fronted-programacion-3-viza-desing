@@ -74,8 +74,18 @@ export class AppShellComponent {
       ],
     },
     {
+      title: 'Abastecimiento',
+      items: [
+        { label: 'Proveedores', route: '/proveedores', icon: 'warehouse', roles: ['Administrador'] },
+        { label: 'Compras', route: '/compras', icon: 'download', roles: ['Administrador'] },
+      ],
+    },
+    {
       title: 'Sistema',
-      items: [{ label: 'Administración', route: '/usuarios', icon: 'shield', roles: ['Administrador'] }],
+      items: [
+        { label: 'Reportes', route: '/reportes', icon: 'eye', roles: ['Administrador', 'Secretaria'] },
+        { label: 'Administración', route: '/usuarios', icon: 'shield', roles: ['Administrador'] },
+      ],
     },
   ];
 
