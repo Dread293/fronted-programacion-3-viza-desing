@@ -1,0 +1,33 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.search-box {
+  flex: 1;
+  min-width: 220px;
+}
+
+.cell-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+@media (max-width: 640px) {
+  .cell-actions {
+    justify-content: flex-start;
+  }
+
+  .modal-actions {
+    flex-wrap: wrap;
+  }
+}

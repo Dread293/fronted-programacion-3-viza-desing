@@ -1,0 +1,226 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Sistema</div>
+      <h1 class="page-title">Alertas</h1>
+      <p class="page-subtitle">Administración y seguimiento de alertas del sistema.</p>
+    </div>
+
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" (click)="openCreate()">
+        <app-icon name="plus" />
+        Nueva alerta
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert-error">
+      {{ error() }}
+      <button type="button" class="btn btn-secondary" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <section class="table-card">
+    <div class="toolbar">
+      <div class="search-box">
+        <app-icon name="search" />
+        <input
+          type="search"
+          placeholder="Buscar alertas..."
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </div>
+
+      <div class="filters">
+        <select
+          class="input"
+          aria-label="Filtrar por urgencia"
+          [value]="filterUrgencia()"
+          (change)="filterUrgencia.set($any($event.target).value)"
+        >
+          <option value="">Todas las urgencias</option>
+          @for (nivel of urgenciasDisponibles(); track nivel) {
+            <option [value]="nivel">{{ nivel }}</option>
+          }
+        </select>
+
+        <select
+          class="input"
+          aria-label="Filtrar por estado"
+          [value]="filterEstado()"
+          (change)="filterEstado.set($any($event.target).value)"
+        >
+          <option value="">Todos los estados</option>
+          @for (estado of estadosDisponibles(); track estado) {
+            <option [value]="estado">{{ estado }}</option>
+          }
+        </select>
+
+        <button type="button" class="btn btn-secondary" title="Actualizar listado" (click)="load()">
+          <app-icon name="refresh" />
+        </button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <app-skeleton variant="table" />
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Tipo</th>
+              <th>Nivel de urgencia</th>
+              <th>Pedido</th>
+              <th>Fecha de generación</th>
+              <th>Estado</th>
+              <th class="text-right">Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (alerta of filtered(); track alerta.idAlerta) {
+              <tr>
+                <td>#{{ alerta.idAlerta }}</td>
+
+                <td>
+                  <strong>{{ alerta.tipo || '—' }}</strong>
+                </td>
+
+                <td>
+                  <app-status-badge [value]="alerta.nivelUrgencia || 'Sin nivel'" />
+                </td>
+
+                <td>
+                  {{ alerta.idPedido ? '#' + alerta.idPedido : '—' }}
+                </td>
+
+                <td>
+                  {{
+                    alerta.fechaGeneracion
+                      ? (alerta.fechaGeneracion | date: 'dd/MM/yyyy HH:mm')
+                      : '—'
+                  }}
+                </td>
+
+                <td>
+                  <app-status-badge [value]="alerta.estado || 'Sin estado'" />
+                </td>
+
+                <td>
+                  <div class="cell-actions">
+                    <button
+                      type="button"
+                      class="btn-icon"
+                      title="Editar alerta"
+                      (click)="openEdit(alerta)"
+                    >
+                      <app-icon name="edit" />
+                    </button>
+
+                    <button
+                      type="button"
+                      class="btn-icon danger"
+                      title="Eliminar alerta"
+                      (click)="delete(alerta)"
+                    >
+                      <app-icon name="trash" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="empty-state">No se encontraron alertas.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        <span> Mostrando {{ filtered().length }} de {{ alertas().length }} alertas </span>
+      </div>
+    }
+  </section>
+</div>
+
+<app-modal
+  [open]="modalOpen()"
+  [title]="editingId() ? 'Editar alerta' : 'Nueva alerta'"
+  [size]="'md'"
+  (closed)="closeModal()"
+>
+  <div modal-body>
+    <form class="alerta-form" [formGroup]="form" (ngSubmit)="save()">
+      <div class="form-group">
+        <label for="tipo">Tipo de alerta *</label>
+        <input
+          id="tipo"
+          type="text"
+          class="input"
+          formControlName="tipo"
+          placeholder="Ej. Inventario"
+        />
+        @if (form.controls.tipo.touched && form.controls.tipo.invalid) {
+          <small class="field-error">El tipo es obligatorio.</small>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="nivelUrgencia">Nivel de urgencia *</label>
+        <input
+          id="nivelUrgencia"
+          type="text"
+          class="input"
+          formControlName="nivelUrgencia"
+          placeholder="Ej. Alta"
+        />
+        @if (form.controls.nivelUrgencia.touched && form.controls.nivelUrgencia.invalid) {
+          <small class="field-error"> El nivel de urgencia es obligatorio. </small>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="estado">Estado *</label>
+        <input
+          id="estado"
+          type="text"
+          class="input"
+          formControlName="estado"
+          placeholder="Estado de la alerta"
+        />
+        @if (form.controls.estado.touched && form.controls.estado.invalid) {
+          <small class="field-error">El estado es obligatorio.</small>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="idPedido">ID del pedido (opcional)</label>
+        <input
+          id="idPedido"
+          type="number"
+          min="1"
+          class="input"
+          formControlName="idPedido"
+          placeholder="Número de pedido"
+        />
+      </div>
+    </form>
+  </div>
+
+  <div modal-footer>
+    <div class="notification-footer">
+      <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="closeModal()">
+        Cancelar
+      </button>
+
+      <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="save()">
+        {{ saving() ? 'Guardando...' : editingId() ? 'Guardar cambios' : 'Crear alerta' }}
+      </button>
+    </div>
+  </div>
+</app-modal>

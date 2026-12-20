@@ -1,0 +1,189 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Finanzas</div>
+      <h1 class="page-title">Pagos</h1>
+      <p class="page-subtitle">Registro y administración de pagos realizados</p>
+    </div>
+
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" (click)="openCreate()">
+        <app-icon name="plus" [size]="16" />
+        Registrar pago
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="search-box">
+      <app-icon name="search" [size]="17" />
+      <input
+        type="search"
+        class="input"
+        placeholder="Buscar por ID, tipo, método o pedido..."
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+
+    <button type="button" class="btn btn-secondary btn-sm" (click)="load()">
+      <app-icon name="refresh" [size]="15" />
+      Actualizar
+    </button>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton variant="table" [rows]="5" [cols]="6" />
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Método</th>
+              <th>Pedido</th>
+              <th>Monto</th>
+              <th style="text-align: right">Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (p of filtered(); track p.idPago) {
+              <tr>
+                <td class="cell-strong">#{{ p.idPago }}</td>
+                <td>
+                  {{ p.fecha ? (p.fecha | date: 'dd/MM/yyyy') : '—' }}
+                </td>
+                <td>{{ p.tipo || '—' }}</td>
+                <td>{{ p.metodo || '—' }}</td>
+                <td>{{ p.idPedido ?? '—' }}</td>
+                <td class="cell-strong">Bs {{ p.monto ?? 0 | number: '1.2-2' }}</td>
+                <td>
+                  <div class="cell-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="openEdit(p)">
+                      Editar
+                    </button>
+
+                    <button type="button" class="btn btn-danger btn-sm" (click)="delete(p)">
+                      Eliminar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7">
+                  <div class="empty-state">
+                    <strong>No hay pagos registrados</strong>
+                    <span> Registra tu primer pago con el botón "Registrar pago". </span>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        <span> Mostrando {{ filtered().length }} de {{ pagos().length }} pagos </span>
+      </div>
+    </div>
+  }
+</div>
+
+<app-modal
+  [open]="modalOpen()"
+  [title]="editingPago() ? 'Editar pago' : 'Registrar nuevo pago'"
+  size="md"
+  (closed)="closeModal()"
+>
+  <form modal-body id="pagoForm" [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+    @if (modalError()) {
+      <div class="error-banner full">{{ modalError() }}</div>
+    }
+
+    <div class="field">
+      <label for="p-fecha">Fecha</label>
+      <input id="p-fecha" type="date" class="input" formControlName="fecha" />
+    </div>
+
+    <div class="field">
+      <label for="p-monto">Monto (Bs) *</label>
+      <input
+        id="p-monto"
+        type="number"
+        min="0.01"
+        step="0.01"
+        class="input"
+        formControlName="monto"
+        placeholder="0.00"
+      />
+
+      @if (form.controls.monto.touched && form.controls.monto.invalid) {
+        <span class="field-error">El monto debe ser mayor a 0.</span>
+      }
+    </div>
+
+    <div class="field">
+      <label for="p-tipo">Tipo *</label>
+      <input
+        id="p-tipo"
+        type="text"
+        class="input"
+        formControlName="tipo"
+        placeholder="Ej. Adelanto, total..."
+      />
+
+      @if (form.controls.tipo.touched && form.controls.tipo.invalid) {
+        <span class="field-error">El tipo es obligatorio.</span>
+      }
+    </div>
+
+    <div class="field">
+      <label for="p-metodo">Método de pago *</label>
+      <input
+        id="p-metodo"
+        type="text"
+        class="input"
+        formControlName="metodo"
+        placeholder="Ej. Efectivo, transferencia..."
+      />
+
+      @if (form.controls.metodo.touched && form.controls.metodo.invalid) {
+        <span class="field-error">El método es obligatorio.</span>
+      }
+    </div>
+
+    <div class="field full">
+      <label for="p-pedido">ID del pedido (opcional)</label>
+      <input
+        id="p-pedido"
+        type="number"
+        min="1"
+        class="input"
+        formControlName="idPedido"
+        placeholder="Introduce el ID del pedido"
+      />
+    </div>
+  </form>
+
+  <div modal-footer class="modal-actions">
+    <button type="button" class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">
+      Cancelar
+    </button>
+
+    <button type="submit" form="pagoForm" class="btn btn-primary" [disabled]="saving()">
+      {{ saving() ? 'Guardando...' : editingPago() ? 'Guardar cambios' : 'Registrar pago' }}
+    </button>
+  </div>
+</app-modal>

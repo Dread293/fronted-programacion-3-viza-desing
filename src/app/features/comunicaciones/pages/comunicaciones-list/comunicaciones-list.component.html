@@ -1,0 +1,372 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Comunicación</div>
+      <h1 class="page-title">Comunicaciones</h1>
+      <p class="page-subtitle">Mensajes y comunicados enviados a usuarios y roles.</p>
+    </div>
+
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" (click)="openCreate()">
+        <app-icon name="plus" [size]="16" />
+        Nueva comunicación
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="search-box">
+      <app-icon name="search" [size]="17" />
+      <input
+        type="search"
+        class="input"
+        placeholder="Buscar por asunto, mensaje o destinatario..."
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+
+    <select
+      class="select"
+      [value]="filterTipo()"
+      (change)="filterTipo.set($any($event.target).value)"
+    >
+      <option value="">Todos los tipos</option>
+      @if (isAdmin()) {
+        <option value="GENERAL">GENERAL</option>
+      }
+      <option value="INDIVIDUAL">INDIVIDUAL</option>
+      <option value="ROL">ROL</option>
+    </select>
+
+    <button type="button" class="btn btn-secondary btn-sm" (click)="load()">
+      <app-icon name="refresh" [size]="15" />
+      Actualizar
+    </button>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton variant="table" [rows]="5" [cols]="6" />
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Asunto</th>
+              <th>Destinatario</th>
+              <th>Tipo</th>
+              <th>Fecha</th>
+              <th>Estado</th>
+              <th style="text-align: right">Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (e of filtered(); track e.idEnvio) {
+              <tr>
+                <td class="cell-strong">#{{ e.idEnvio }}</td>
+
+                <td>
+                  <div class="cell-strong">
+                    {{ e.asunto || 'Sin asunto' }}
+                  </div>
+                  <small style="color: var(--text-muted)">
+                    {{ e.mensaje || 'Sin mensaje' | slice: 0 : 55 }}
+                  </small>
+                </td>
+
+                <td>{{ getDestinatario(e) }}</td>
+
+                <td>
+                  <app-status-badge [value]="e.tipoAlcance" />
+                </td>
+
+                <td>
+                  {{ e.fechaEnvio ? (e.fechaEnvio | date: 'dd/MM/yyyy HH:mm') : '—' }}
+                </td>
+
+                <td>
+                  <app-status-badge [value]="e.estado || '—'" />
+                  @if (e.leido) {
+                    <small style="display: block; color: var(--text-muted)"> Leído </small>
+                  } @else {
+                    <small style="display: block; color: var(--text-muted)"> No leído </small>
+                  }
+                </td>
+
+                <td>
+                  <div class="cell-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="openDetail(e)">
+                      Ver
+                    </button>
+
+                    @if (!e.leido) {
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon"
+                        title="Marcar como leído"
+                        aria-label="Marcar como leído"
+                        (click)="markAsRead(e)"
+                      >
+                        <app-icon name="check" [size]="16" />
+                      </button>
+                    }
+
+                    @if (isAdmin()) {
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon"
+                        title="Eliminar comunicación"
+                        aria-label="Eliminar comunicación"
+                        (click)="deleteEnvio(e)"
+                      >
+                        <app-icon name="trash" [size]="16" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7">
+                  <div class="empty-state">
+                    <strong>No hay comunicaciones registradas</strong>
+                    <span> Cuando existan comunicaciones, aparecerán en esta lista. </span>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        <span> Mostrando {{ filtered().length }} de {{ envios().length }} comunicaciones </span>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Modal para crear comunicación -->
+<app-modal
+  [open]="createModalOpen()"
+  title="Nueva comunicación"
+  size="lg"
+  (closed)="createModalOpen.set(false)"
+>
+  <form
+    modal-body
+    id="comunicacionForm"
+    [formGroup]="form"
+    (ngSubmit)="save()"
+    style="display: flex; flex-direction: column; gap: 1rem"
+  >
+    @if (modalError()) {
+      <div class="error-banner">{{ modalError() }}</div>
+    }
+
+    <div class="form-grid">
+      <div class="field">
+        <label>Tipo de alcance *</label>
+        <select class="select" formControlName="tipoAlcance" (change)="onTipoAlcanceChange()">
+          @if (isAdmin()) {
+            <option value="GENERAL">GENERAL</option>
+          }
+          <option value="INDIVIDUAL">INDIVIDUAL</option>
+          <option value="ROL">ROL</option>
+        </select>
+      </div>
+
+      @if (form.controls.tipoAlcance.value === 'INDIVIDUAL') {
+        <div class="field">
+          <label>Usuario destinatario *</label>
+          <select class="select" formControlName="idUsuarioDestinatario">
+            <option [ngValue]="null">Seleccionar usuario...</option>
+            @for (u of usuarios(); track u.usuarioId) {
+              <option [ngValue]="u.usuarioId">
+                {{ u.nombre || u.correo || 'Usuario #' + u.usuarioId }}
+              </option>
+            }
+          </select>
+        </div>
+      }
+
+      @if (form.controls.tipoAlcance.value === 'ROL') {
+        <div class="field">
+          <label>Rol destinatario *</label>
+          <select class="select" formControlName="idRolDestino">
+            <option [ngValue]="null">Seleccionar rol...</option>
+            @for (r of roles(); track r.rolId) {
+              <option [ngValue]="r.rolId">{{ r.nombre }}</option>
+            }
+          </select>
+        </div>
+      }
+
+      <div class="field">
+        <label>Canal</label>
+        <input class="input" formControlName="canal" placeholder="INTERNO" />
+      </div>
+
+      <div class="field">
+        <label>ID del pedido (opcional)</label>
+        <input
+          type="number"
+          min="1"
+          class="input"
+          formControlName="idPedido"
+          placeholder="Ej. 12"
+        />
+      </div>
+
+      <div class="field full">
+        <label>Destinatario (texto opcional)</label>
+        <input
+          class="input"
+          formControlName="destinatario"
+          placeholder="Referencia adicional del destinatario"
+        />
+      </div>
+
+      <div class="field full">
+        <label>Asunto</label>
+        <input class="input" formControlName="asunto" placeholder="Asunto de la comunicación" />
+      </div>
+
+      <div class="field full">
+        <label>Mensaje *</label>
+        <textarea
+          class="input"
+          rows="5"
+          formControlName="mensaje"
+          placeholder="Escribe el contenido de la comunicación..."
+        ></textarea>
+
+        @if (form.controls.mensaje.touched && form.controls.mensaje.invalid) {
+          <span class="field-error">El mensaje es obligatorio.</span>
+        }
+      </div>
+    </div>
+  </form>
+
+  <div modal-footer style="display: flex; gap: 0.65rem">
+    <button type="button" class="btn btn-secondary" (click)="createModalOpen.set(false)">
+      Cancelar
+    </button>
+
+    <button type="submit" form="comunicacionForm" class="btn btn-primary" [disabled]="saving()">
+      {{ saving() ? 'Enviando...' : 'Enviar comunicación' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- Modal de detalle y edición -->
+<app-modal
+  [open]="detailOpen()"
+  [title]="detailData()?.asunto || 'Detalle de comunicación'"
+  size="lg"
+  (closed)="detailOpen.set(false)"
+>
+  <div modal-body style="display: flex; flex-direction: column; gap: 1rem">
+    @if (detailLoading()) {
+      <app-skeleton variant="form" [rows]="4" />
+    } @else if (detailData(); as e) {
+      <div class="form-grid">
+        <div class="field">
+          <label>Tipo de alcance</label>
+          <strong>{{ e.tipoAlcance }}</strong>
+        </div>
+
+        <div class="field">
+          <label>Estado</label>
+          <app-status-badge [value]="e.estado || '—'" />
+        </div>
+
+        <div class="field">
+          <label>Remitente</label>
+          <strong>{{ getUsuarioNombre(e.idUsuarioRemitente) }}</strong>
+        </div>
+
+        <div class="field">
+          <label>Destinatario</label>
+          <strong>{{ getDestinatario(e) }}</strong>
+        </div>
+
+        <div class="field">
+          <label>Fecha de envío</label>
+          <strong>
+            {{ e.fechaEnvio ? (e.fechaEnvio | date: 'dd/MM/yyyy HH:mm') : '—' }}
+          </strong>
+        </div>
+
+        <div class="field">
+          <label>Lectura</label>
+          <strong>{{ e.leido ? 'Leído' : 'No leído' }}</strong>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Mensaje</label>
+        <div class="glass-panel" style="padding: 1rem; white-space: pre-wrap">
+          {{ e.mensaje || 'Sin mensaje' }}
+        </div>
+      </div>
+
+      @if (editError()) {
+        <div class="error-banner">{{ editError() }}</div>
+      }
+
+      @if (editing()) {
+        <form
+          [formGroup]="editForm"
+          (ngSubmit)="submitEdit()"
+          style="display: flex; flex-direction: column; gap: 0.8rem"
+        >
+          <div class="field">
+            <label>Canal</label>
+            <input class="input" formControlName="canal" />
+          </div>
+
+          <div class="field">
+            <label>Destinatario (texto)</label>
+            <input class="input" formControlName="destinatario" />
+          </div>
+
+          <div class="field">
+            <label>Asunto</label>
+            <input class="input" formControlName="asunto" />
+          </div>
+
+          <div class="field">
+            <label>Mensaje</label>
+            <textarea class="input" rows="5" formControlName="mensaje"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary" [disabled]="savingEdit()">
+            {{ savingEdit() ? 'Guardando...' : 'Guardar cambios' }}
+          </button>
+        </form>
+      } @else {
+        @if (canEditDetail()) {
+          <button type="button" class="btn btn-secondary" (click)="editing.set(true)">
+            <app-icon name="edit" [size]="15" />
+            Editar comunicación
+          </button>
+        }
+      }
+    }
+  </div>
+
+  <div modal-footer>
+    <button type="button" class="btn btn-secondary" (click)="detailOpen.set(false)">Cerrar</button>
+  </div>
+</app-modal>

@@ -15,7 +15,7 @@ export const routes: Routes = [
     path: 'auth/callback',
     loadComponent: () =>
       import('./features/autenticacion/pages/oauth-callback/oauth-callback.component').then(
-        (m) => m.OAuthCallbackComponent
+        (m) => m.OAuthCallbackComponent,
       ),
   },
   {
@@ -29,6 +29,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/inicio/pages/inicio/inicio.component').then((m) => m.InicioComponent),
       },
+
       // CARLOS: Usuarios y Roles
       {
         path: 'usuarios',
@@ -36,9 +37,10 @@ export const routes: Routes = [
         data: { roles: ['Administrador'] },
         loadComponent: () =>
           import('./features/usuarios/pages/usuarios-list/usuarios-list.component').then(
-            (m) => m.UsuariosListComponent
+            (m) => m.UsuariosListComponent,
           ),
       },
+
       // GABRIEL: Clientes, Pedidos y Proformas
       {
         path: 'clientes',
@@ -46,14 +48,14 @@ export const routes: Routes = [
         data: { roles: ['Administrador', 'Secretaria'] },
         loadComponent: () =>
           import('./features/clientes/pages/clientes-list/clientes-list.component').then(
-            (m) => m.ClientesListComponent
+            (m) => m.ClientesListComponent,
           ),
       },
       {
         path: 'pedidos',
         loadComponent: () =>
           import('./features/pedidos/pages/pedidos-list/pedidos-list.component').then(
-            (m) => m.PedidosListComponent
+            (m) => m.PedidosListComponent,
           ),
       },
       {
@@ -62,39 +64,42 @@ export const routes: Routes = [
         data: { roles: ['Administrador', 'Secretaria'] },
         loadComponent: () =>
           import('./features/pedidos/pages/proformas-list/proformas-list.component').then(
-            (m) => m.ProformasListComponent
+            (m) => m.ProformasListComponent,
           ),
       },
+
       // MELANY: Diseños, Producción y Equipos
       {
         path: 'disenos',
         loadComponent: () =>
           import('./features/disenos/pages/disenos-list/disenos-list.component').then(
-            (m) => m.DisenosListComponent
+            (m) => m.DisenosListComponent,
           ),
       },
       {
         path: 'produccion',
         loadComponent: () =>
           import('./features/produccion/pages/produccion-list/produccion-list.component').then(
-            (m) => m.ProduccionListComponent
+            (m) => m.ProduccionListComponent,
           ),
       },
       {
         path: 'equipos',
         loadComponent: () =>
           import('./features/equipos/pages/equipos-list/equipos-list.component').then(
-            (m) => m.EquiposListComponent
+            (m) => m.EquiposListComponent,
           ),
       },
+
       // LIZ: Inventario
       {
         path: 'inventario',
         loadComponent: () =>
           import('./features/inventario/pages/inventario-list/inventario-list.component').then(
-            (m) => m.InventarioListComponent
+            (m) => m.InventarioListComponent,
           ),
       },
+
       // MIHAEL: Proveedores, compras y reportes
       {
         path: 'proveedores',
@@ -102,7 +107,7 @@ export const routes: Routes = [
         data: { roles: ['Administrador'] },
         loadComponent: () =>
           import('./features/proveedores/pages/proveedores-list/proveedores-list.component').then(
-            (m) => m.ProveedoresListComponent
+            (m) => m.ProveedoresListComponent,
           ),
       },
       {
@@ -111,7 +116,7 @@ export const routes: Routes = [
         data: { roles: ['Administrador'] },
         loadComponent: () =>
           import('./features/compras/pages/compras-list/compras-list.component').then(
-            (m) => m.ComprasListComponent
+            (m) => m.ComprasListComponent,
           ),
       },
       {
@@ -120,10 +125,56 @@ export const routes: Routes = [
         data: { roles: ['Administrador', 'Secretaria'] },
         loadComponent: () =>
           import('./features/reportes/pages/reportes/reportes.component').then(
-            (m) => m.ReportesComponent
+            (m) => m.ReportesComponent,
           ),
       },
-      // NOTA: Los módulos de YELTSIN (finanzas, comunicaciones, notificaciones) NO se incluyen.
+
+      // YELTSIN: Finanzas
+      {
+        path: 'pagos',
+        canActivate: [roleGuard],
+        data: { roles: ['Administrador'] },
+        loadComponent: () =>
+          import('./features/finanzas/pages/pagos-list/pagos-list.component').then(
+            (m) => m.PagosListComponent,
+          ),
+      },
+      {
+        path: 'recibos',
+        canActivate: [roleGuard],
+        data: { roles: ['Administrador'] },
+        loadComponent: () =>
+          import('./features/finanzas/pages/recibos-list/recibos-list.component').then(
+            (m) => m.RecibosListComponent,
+          ),
+      },
+
+      // YELTSIN: Comunicaciones y Notificaciones
+      {
+        path: 'comunicaciones',
+        loadComponent: () =>
+          import('./features/comunicaciones/pages/comunicaciones-list/comunicaciones-list.component').then(
+            (m) => m.ComunicacionesListComponent,
+          ),
+      },
+      {
+        path: 'notificaciones',
+        loadComponent: () =>
+          import('./features/notificaciones/pages/notificaciones-list/notificaciones-list.component').then(
+            (m) => m.NotificacionesListComponent,
+          ),
+      },
+
+      // YELTSIN: Alertas
+      {
+        path: 'alertas',
+        canActivate: [roleGuard],
+        data: { roles: ['Administrador'] },
+        loadComponent: () =>
+          import('./features/alertas/pages/alertas-list/alertas-list.component').then(
+            (m) => m.AlertasListComponent,
+          ),
+      },
     ],
   },
   { path: '**', redirectTo: 'inicio' },

@@ -1,0 +1,205 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Finanzas</div>
+      <h1 class="page-title">Recibos</h1>
+      <p class="page-subtitle">Registro y administración de recibos asociados a pagos</p>
+    </div>
+
+    <div class="page-actions">
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="openCreate()"
+        [disabled]="pagos().length === 0"
+      >
+        <app-icon name="plus" [size]="16" />
+        Registrar recibo
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  @if (pagosError()) {
+    <div class="error-banner">
+      <span>{{ pagosError() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadPagos()">
+        Reintentar
+      </button>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="search-box">
+      <app-icon name="search" [size]="17" />
+      <input
+        type="search"
+        class="input"
+        placeholder="Buscar por número, ID de recibo o pago..."
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+
+    <button type="button" class="btn btn-secondary btn-sm" (click)="load()">
+      <app-icon name="refresh" [size]="15" />
+      Actualizar
+    </button>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton variant="table" [rows]="5" [cols]="6" />
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Número</th>
+              <th>Fecha de emisión</th>
+              <th>Pago asociado</th>
+              <th>Archivo PDF</th>
+              <th style="text-align: right">Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (r of filtered(); track r.idRecibo) {
+              <tr>
+                <td class="cell-strong">#{{ r.idRecibo }}</td>
+                <td class="cell-strong">{{ r.numero || '—' }}</td>
+                <td>
+                  {{ r.fechaEmision ? (r.fechaEmision | date: 'dd/MM/yyyy') : '—' }}
+                </td>
+                <td>{{ nombrePago(r.idPago) }}</td>
+                <td>
+                  @if (r.archivoPdf) {
+                    <a
+                      class="pdf-link"
+                      [href]="r.archivoPdf"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <app-icon name="file-text" [size]="15" />
+                      Ver archivo
+                    </a>
+                  } @else {
+                    <span class="muted">Sin archivo</span>
+                  }
+                </td>
+                <td>
+                  <div class="cell-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="openEdit(r)">
+                      Editar
+                    </button>
+
+                    <button type="button" class="btn btn-danger btn-sm" (click)="delete(r)">
+                      Eliminar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">
+                  <div class="empty-state">
+                    <strong>No hay recibos registrados</strong>
+                    <span> Registra tu primer recibo con el botón "Registrar recibo". </span>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        <span> Mostrando {{ filtered().length }} de {{ recibos().length }} recibos </span>
+      </div>
+    </div>
+  }
+</div>
+
+<app-modal
+  [open]="modalOpen()"
+  [title]="editingRecibo() ? 'Editar recibo' : 'Registrar nuevo recibo'"
+  size="md"
+  (closed)="closeModal()"
+>
+  <form modal-body id="reciboForm" [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+    @if (modalError()) {
+      <div class="error-banner full">{{ modalError() }}</div>
+    }
+
+    <div class="field full">
+      <label for="r-numero">Número de recibo *</label>
+      <input
+        id="r-numero"
+        type="text"
+        class="input"
+        formControlName="numero"
+        placeholder="Ej. REC-0001"
+      />
+
+      @if (form.controls.numero.touched && form.controls.numero.invalid) {
+        <span class="field-error">El número de recibo es obligatorio.</span>
+      }
+    </div>
+
+    <div class="field">
+      <label for="r-fecha">Fecha de emisión</label>
+      <input id="r-fecha" type="date" class="input" formControlName="fechaEmision" />
+    </div>
+
+    <div class="field">
+      <label for="r-pago">Pago asociado *</label>
+      <select id="r-pago" class="input" formControlName="idPago">
+        <option [ngValue]="null">Selecciona un pago</option>
+
+        @for (p of pagos(); track p.idPago) {
+          <option [ngValue]="p.idPago">Pago #{{ p.idPago }} - Bs {{ p.monto ?? 0 }}</option>
+        }
+      </select>
+
+      @if (form.controls.idPago.touched && form.controls.idPago.invalid) {
+        <span class="field-error">Debes seleccionar un pago.</span>
+      }
+    </div>
+
+    <div class="field full">
+      <label for="r-archivo">Referencia del archivo PDF (opcional)</label>
+      <input
+        id="r-archivo"
+        type="text"
+        class="input"
+        formControlName="archivoPdf"
+        placeholder="URL o ruta del archivo PDF"
+      />
+      <span class="field-hint">
+        Introduce una URL o referencia al archivo. No se realiza una subida.
+      </span>
+    </div>
+  </form>
+
+  <div modal-footer class="modal-actions">
+    <button type="button" class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">
+      Cancelar
+    </button>
+
+    <button
+      type="submit"
+      form="reciboForm"
+      class="btn btn-primary"
+      [disabled]="saving() || pagos().length === 0"
+    >
+      {{ saving() ? 'Guardando...' : editingRecibo() ? 'Guardar cambios' : 'Registrar recibo' }}
+    </button>
+  </div>
+</app-modal>

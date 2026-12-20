@@ -2,6 +2,9 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { catchError, forkJoin, of } from 'rxjs';
+import { DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SignalRService } from '../../../../core/services/signalr.service';
 import { InventarioService } from '../../services/inventario.service';
 import {
   AlmacenResponseDto,
@@ -35,12 +38,16 @@ import { extractApiError } from '../../../../shared/utils/http-error.util';
   templateUrl: './inventario-list.component.html',
 })
 export class InventarioListComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly signalR = inject(SignalRService);
   private readonly service = inject(InventarioService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
   readonly auth = inject(AuthService);
 
-  readonly activeTab = signal<'materiales' | 'categorias' | 'almacenes' | 'movimientos'>('materiales');
+  readonly activeTab = signal<'materiales' | 'categorias' | 'almacenes' | 'movimientos'>(
+    'materiales',
+  );
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
 
@@ -81,7 +88,7 @@ export class InventarioListComponent implements OnInit {
       (m) =>
         (m.nombre ?? '').toLowerCase().includes(q) ||
         (m.unidad ?? '').toLowerCase().includes(q) ||
-        this.categoriaNombre(m.idCategoria).toLowerCase().includes(q)
+        this.categoriaNombre(m.idCategoria).toLowerCase().includes(q),
     );
   });
 
@@ -116,6 +123,20 @@ export class InventarioListComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+
+    this.signalR.inventarioActualizado$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      console.log('Actualizando inventario desde SignalR...');
+
+      // Actualizar materiales e historial.
+      this.load();
+
+      // Si el modal de stock está abierto, actualizarlo también.
+      const almacen = this.stockModalAlmacen();
+
+      if (almacen) {
+        this.recargarStockAlmacen(almacen.idAlmacen);
+      }
+    });
   }
 
   load(): void {
@@ -297,18 +318,8 @@ export class InventarioListComponent implements OnInit {
 
   openStock(a: AlmacenResponseDto): void {
     this.stockModalAlmacen.set(a);
-    this.stockLoading.set(true);
     this.stockRows.set([]);
-    this.service.obtenerStockAlmacen(a.idAlmacen).subscribe({
-      next: (rows) => {
-        this.stockRows.set(rows);
-        this.stockLoading.set(false);
-      },
-      error: (err) => {
-        this.stockLoading.set(false);
-        this.toast.error(extractApiError(err, 'No se pudo cargar el stock del almacén.'));
-      },
-    });
+    this.recargarStockAlmacen(a.idAlmacen);
   }
 
   // Movimiento
@@ -316,7 +327,7 @@ export class InventarioListComponent implements OnInit {
     this.movError.set(null);
     this.movForm.reset({
       tipo: 'Entrada',
-      idMaterial: materialId ?? (this.materiales()[0]?.idMaterial ?? 0),
+      idMaterial: materialId ?? this.materiales()[0]?.idMaterial ?? 0,
       idAlmacen: this.almacenes().find((a) => a.estado)?.idAlmacen ?? 0,
       cantidad: 1,
       motivo: '',
@@ -336,7 +347,8 @@ export class InventarioListComponent implements OnInit {
         idAlmacen: Number(v.idAlmacen),
         cantidad: Number(v.cantidad),
         motivo: v.motivo.trim() || null,
-        idUsuarioTaller: this.auth.userRole() === 'PersonalTaller' ? (this.auth.user()?.usuarioId ?? null) : null,
+        idUsuarioTaller:
+          this.auth.userRole() === 'PersonalTaller' ? (this.auth.user()?.usuarioId ?? null) : null,
       })
       .subscribe({
         next: () => {
@@ -385,5 +397,18 @@ export class InventarioListComponent implements OnInit {
       },
     });
   }
-}
+  private recargarStockAlmacen(idAlmacen: number): void {
+    this.stockLoading.set(true);
 
+    this.service.obtenerStockAlmacen(idAlmacen).subscribe({
+      next: (rows) => {
+        this.stockRows.set(rows);
+        this.stockLoading.set(false);
+      },
+      error: (err) => {
+        this.stockLoading.set(false);
+        this.toast.error(extractApiError(err, 'No se pudo actualizar el stock del almacén.'));
+      },
+    });
+  }
+}

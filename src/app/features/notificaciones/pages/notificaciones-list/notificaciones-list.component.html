@@ -1,0 +1,253 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-eyebrow">Sistema</div>
+      <h1 class="page-title">Notificaciones</h1>
+      <p class="page-subtitle">Consulta y administra las notificaciones del sistema.</p>
+    </div>
+
+    @if (isAdmin()) {
+      <div class="page-actions">
+        <button type="button" class="btn btn-primary" (click)="openCreate()">
+          <app-icon name="plus" [size]="16" />
+          Nueva notificación
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (error()) {
+    <div class="error-banner">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="search-box">
+      <app-icon name="search" [size]="17" />
+      <input
+        type="search"
+        class="input"
+        placeholder="Buscar por tipo, mensaje o número..."
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+
+    <select
+      class="select"
+      style="width: auto; min-width: 160px"
+      [value]="filterEstado()"
+      (change)="filterEstado.set($any($event.target).value)"
+      aria-label="Filtrar por lectura"
+    >
+      <option value="">Todas</option>
+      <option value="pendientes">No leídas</option>
+      <option value="leidas">Leídas</option>
+    </select>
+
+    <button type="button" class="btn btn-secondary btn-sm" (click)="load()">
+      <app-icon name="refresh" [size]="15" />
+      Actualizar
+    </button>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton variant="table" [rows]="5" [cols]="6" />
+  } @else {
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Tipo</th>
+              <th>Mensaje</th>
+              @if (isAdmin()) {
+                <th>Usuario</th>
+              }
+              <th>Pedido</th>
+              <th>Fecha</th>
+              <th>Lectura</th>
+              <th style="text-align: right">Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (n of filtered(); track n.idNotificacion) {
+              <tr>
+                <td class="cell-strong">#{{ n.idNotificacion }}</td>
+
+                <td>
+                  <app-status-badge [value]="n.tipo || '—'" />
+                </td>
+
+                <td class="message-cell">
+                  {{ n.mensaje || 'Sin mensaje' }}
+                </td>
+
+                @if (isAdmin()) {
+                  <td>{{ getUsuarioNombre(n.idUsuario) }}</td>
+                }
+
+                <td>
+                  {{ n.idPedido ? '#' + n.idPedido : '—' }}
+                </td>
+
+                <td>
+                  {{ n.fecha ? (n.fecha | date: 'dd/MM/yyyy HH:mm') : '—' }}
+                </td>
+
+                <td>
+                  <app-status-badge [value]="n.leido" [label]="n.leido ? 'Leída' : 'No leída'" />
+                </td>
+
+                <td>
+                  <div class="cell-actions">
+                    @if (canMarkAsRead(n)) {
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon"
+                        title="Marcar como leída"
+                        aria-label="Marcar como leída"
+                        (click)="markAsRead(n)"
+                      >
+                        <app-icon name="check" [size]="16" />
+                      </button>
+                    }
+
+                    @if (isAdmin()) {
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon"
+                        title="Editar notificación"
+                        aria-label="Editar notificación"
+                        (click)="openEdit(n)"
+                      >
+                        <app-icon name="edit" [size]="16" />
+                      </button>
+
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon"
+                        title="Eliminar notificación"
+                        aria-label="Eliminar notificación"
+                        (click)="delete(n)"
+                      >
+                        <app-icon name="trash" [size]="16" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="isAdmin() ? 8 : 7">
+                  <div class="empty-state">
+                    <strong>No hay notificaciones</strong>
+                    <span> Cuando recibas notificaciones, aparecerán en esta lista. </span>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        <span>
+          Mostrando {{ filtered().length }} de {{ notificaciones().length }} notificaciones
+        </span>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Modal para crear o editar notificación -->
+<app-modal
+  [open]="modalOpen()"
+  [title]="editingId() ? 'Editar notificación' : 'Nueva notificación'"
+  size="lg"
+  (closed)="closeModal()"
+>
+  <form
+    modal-body
+    id="notificacionForm"
+    [formGroup]="form"
+    (ngSubmit)="save()"
+    class="notification-form"
+  >
+    @if (modalError()) {
+      <div class="error-banner">{{ modalError() }}</div>
+    }
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="notificacion-tipo">Tipo *</label>
+        <input
+          id="notificacion-tipo"
+          class="input"
+          formControlName="tipo"
+          placeholder="Ej. Pedido, Sistema, Alerta..."
+        />
+        @if (form.controls.tipo.touched && form.controls.tipo.invalid) {
+          <span class="field-error">El tipo es obligatorio.</span>
+        }
+      </div>
+
+      @if (!editingId()) {
+        <div class="field">
+          <label for="notificacion-usuario">Usuario destinatario *</label>
+          <select id="notificacion-usuario" class="select" formControlName="idUsuario">
+            <option [ngValue]="null">Seleccionar usuario...</option>
+            @for (u of usuarios(); track u.usuarioId) {
+              <option [ngValue]="u.usuarioId">
+                {{ u.nombre || u.correo || 'Usuario #' + u.usuarioId }}
+              </option>
+            }
+          </select>
+          @if (form.controls.idUsuario.touched && form.controls.idUsuario.invalid) {
+            <span class="field-error">Selecciona un usuario.</span>
+          }
+        </div>
+      }
+
+      <div class="field">
+        <label for="notificacion-pedido">ID del pedido (opcional)</label>
+        <input
+          id="notificacion-pedido"
+          type="number"
+          min="1"
+          class="input"
+          formControlName="idPedido"
+          placeholder="Ej. 12"
+        />
+      </div>
+
+      <div class="field full">
+        <label for="notificacion-mensaje">Mensaje *</label>
+        <textarea
+          id="notificacion-mensaje"
+          class="input"
+          rows="5"
+          formControlName="mensaje"
+          placeholder="Escribe el contenido de la notificación..."
+        ></textarea>
+        @if (form.controls.mensaje.touched && form.controls.mensaje.invalid) {
+          <span class="field-error">El mensaje es obligatorio.</span>
+        }
+      </div>
+    </div>
+  </form>
+
+  <div modal-footer class="notification-footer">
+    <button type="button" class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">
+      Cancelar
+    </button>
+
+    <button type="submit" form="notificacionForm" class="btn btn-primary" [disabled]="saving()">
+      {{ saving() ? 'Guardando...' : editingId() ? 'Guardar cambios' : 'Crear notificación' }}
+    </button>
+  </div>
+</app-modal>
