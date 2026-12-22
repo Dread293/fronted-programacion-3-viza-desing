@@ -25,6 +25,7 @@ Frontend desarrollado en **Angular 22** para el sistema de gestión del taller d
 
 ```bash
 npm install
+npm install @microsoft/signalr
 npm start
 ```
 
