@@ -19,7 +19,7 @@ Frontend desarrollado en **Angular 22** para el sistema de gestión del taller d
 | **Melany Abel Peralta** | `disenos/`, `produccion/`, `equipos/` | ✅ Implementado |
 | **Liz Katherin Castro Arenas** | `inventario/` (materiales, categorías, almacenes, stock, movimientos) | ✅ Implementado |
 | Mihael Rodrigo Calvetty Maigua | `proveedores/`, `compras/`, `reportes/` | ✅ Implementado |
-| Yeltsin Pool Sardina Bautista | `finanzas/`, `comunicaciones/`, `notificaciones/` | ⏭️ Omitido a solicitud |
+| Yeltsin Pool Sardina Bautista | `finanzas/`, `comunicaciones/`, `notificaciones/` | ✅ Implementado |
 
 ## Cómo ejecutarlo
 
