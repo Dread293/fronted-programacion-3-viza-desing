@@ -146,8 +146,14 @@
           </div>
           <div class="oauth-list">
             @for (provider of oauthProviders(); track provider) {
-              <button type="button" class="btn btn-secondary oauth-btn" (click)="startOAuth(provider)">
-                {{ provider }}
+              <button
+                type="button"
+                class="btn btn-secondary oauth-btn"
+                (click)="startOAuth(provider)"
+                [attr.aria-label]="'Continuar con ' + provider"
+              >
+                <img [src]="oauthIcon(provider)" alt="" class="oauth-icon" />
+                <span>{{ provider }}</span>
               </button>
             }
           </div>

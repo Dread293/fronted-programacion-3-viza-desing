@@ -363,8 +363,18 @@
 
 .oauth-btn {
   width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
+.oauth-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
 .form-footer-note {
   padding-top: 0.85rem;
   border-top: 1px solid var(--border-subtle);

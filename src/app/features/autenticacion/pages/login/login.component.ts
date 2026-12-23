@@ -96,6 +96,13 @@ export class LoginComponent implements OnInit {
   startOAuth(provider: string): void {
     window.location.href = this.auth.getOAuthLoginUrl(provider);
   }
+    oauthIcon(provider: string): string {
+    const key = provider.toLowerCase();
+    if (key === 'github') {
+      return this.theme.isDark() ? '/assets/oauth/github-white.svg' : '/assets/oauth/github.svg';
+    }
+    return `/assets/oauth/${key}.svg`;
+  }
 
   showForgotInfo(): void {
     this.toast.info('Contacta al administrador del taller para restablecer tu contraseña.');
